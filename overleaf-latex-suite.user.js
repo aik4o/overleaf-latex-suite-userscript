@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Overleaf LaTeX Suite
 // @namespace    local.overleaf-latex-suite
-// @version      2.1.8
+// @version      2.1.9
 // @description  完整原版片段集、JavaScript/节点片段、作用域、分数、矩阵、Conceal、预览和 Vim 辅助
 // @author       Local adaptation; artisticat1; superle3
 // @license      MIT
@@ -38695,6 +38695,7 @@ ${output}
     return containsClick(box, position) ? box : null;
   }
   function installPdfSync(views, enabled) {
+    const page = typeof unsafeWindow === "object" ? unsafeWindow : window;
     const clicks = /* @__PURE__ */ new WeakMap();
     let latestClick;
     let doubleClick;
@@ -38771,7 +38772,7 @@ ${output}
         const csrf = document.querySelector('meta[name="ol-csrfToken"]')?.content;
         if (csrf) headers["X-Csrf-Token"] = csrf;
         const signal = window.AbortSignal?.timeout?.(1e4);
-        const result = window.fetch(url.href, { headers, signal }).then((response) => response.ok ? response.json() : null).catch(() => null);
+        const result = page.fetch(url.href, { headers, signal }).then((response) => response.ok ? response.json() : null).catch(() => null);
         lookup = { url: url.href, result };
       }
       const entry = lookup;
@@ -38812,16 +38813,15 @@ ${output}
       }
       const token = detail?.selectText;
       const taggedClick = clicks.get(token);
-      const click = taggedClick ?? (latestClick?.geometry && !latestClick.receivedJump && token === latestClick.selectText ? latestClick : null);
+      const text2 = Object.prototype.toString.call(token) === "[object String]" ? String(token) : token;
+      const click = taggedClick ?? (latestClick?.geometry && !latestClick.receivedJump && text2 === latestClick.selectText ? latestClick : null);
       if (!click) {
         cancel();
         return;
       }
       click.receivedJump = true;
-      if (taggedClick) {
-        clicks.delete(token);
-        detail.selectText = click.selectText;
-      }
+      if (taggedClick) clicks.delete(token);
+      detail.selectText = click.selectText;
       queueMicrotask(() => window.setTimeout(() => {
         refine(click, line).catch((reason) => {
           console.debug("[Overleaf LaTeX Suite] PDF sync:", reason);
