@@ -1,14 +1,16 @@
 // ==UserScript==
 // @name         Overleaf LaTeX Suite
 // @namespace    local.overleaf-latex-suite
-// @version      2.1.7
+// @version      2.1.8
 // @description  完整原版片段集、JavaScript/节点片段、作用域、分数、矩阵、Conceal、预览和 Vim 辅助
 // @author       Local adaptation; artisticat1; superle3
 // @license      MIT
 // @match        https://www.overleaf.com/project/*
 // @match        https://overleaf.com/project/*
 // @match        https://cn.overleaf.com/project/*
-// @grant        none
+// @grant        unsafeWindow
+// @grant        GM_xmlhttpRequest
+// @connect      127.0.0.1
 // @sandbox      raw
 // @run-at       document-start
 // @noframes
@@ -38871,8 +38873,7 @@ ${output}
   function mountUI(preferences, { save, validate, selectEquation, boxEquation, toggleAll, toggleConceal }) {
     const style = element("style", `
         .ols-button{position:fixed;bottom:12px;right:16px;z-index:10000;border:1px solid #42735d;border-radius:6px;padding:7px 11px;background:#f3fbf6;color:#174b30;font:12px system-ui;cursor:pointer}
-        .ols-local-tex{bottom:48px}.ols-local-tex:disabled{cursor:wait}
-        .ols-local-tex-status{position:fixed;bottom:84px;right:16px;z-index:10000;max-width:min(300px,calc(100vw - 32px));padding:8px 10px;border:1px solid #bc8661;border-radius:6px;background:#fff6ed;color:#6b3521;font:12px/1.4 system-ui}
+        .ols-local-tex-status{position:fixed;bottom:48px;right:16px;z-index:10000;max-width:min(300px,calc(100vw - 32px));padding:8px 10px;border:1px solid #bc8661;border-radius:6px;background:#fff6ed;color:#6b3521;font:12px/1.4 system-ui}
         .ols-dialog{box-sizing:border-box;width:min(860px,95vw);max-height:90vh;border:1px solid #64748b;border-radius:10px;padding:22px;background:#fff;color:#172b23;font:14px/1.6 system-ui;overflow:auto}
         .ols-dialog::backdrop{background:#0006}.ols-dialog h2{margin:0 0 6px;font-size:19px}.ols-dialog p{margin:7px 0}
         .ols-options{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.ols-dialog label{display:flex;align-items:center;gap:7px}.ols-dialog input{accent-color:#16834a}
@@ -39113,20 +39114,67 @@ ${output}
   // src/local-tex-protocol.js
   var localTexOrigin = "http://127.0.0.1:8766";
   var maxProjectZip = 128 * 1024 * 1024;
-  var localTexReady = "ols-local-tex:ready";
-  var localTexProject = "ols-local-tex:project";
+  var localBridgeVersion = "2";
+  var isLocalBuild = (id) => /^ols-[a-f\d-]{36}$/.test(id ?? "");
   function isOverleafOrigin(origin) {
     return origin === "https://www.overleaf.com" || origin === "https://overleaf.com" || origin === "https://cn.overleaf.com";
   }
 
   // src/local-tex.js
-  async function downloadProject(url) {
-    const response = await window.fetch(url, { cache: "no-store", signal: window.AbortSignal.timeout(12e4) });
+  var editMenuId = "toolbar-menu-bar-item-edit";
+  var noHelper = "\u65E0\u6CD5\u8FDE\u63A5\u672C\u5730\u7F16\u8BD1\u52A9\u624B\u3002\u8BF7\u542F\u52A8\u6700\u65B0\u7248 overleaf-local-tex.cjs\uFF0C\u5E76\u5141\u8BB8\u811A\u672C\u8FDE\u63A5 127.0.0.1\u3002";
+  var zipLimit = "\u672C\u5730\u7F16\u8BD1\u652F\u6301 128 MB \u4EE5\u5185\u7684\u9879\u76EE ZIP\u3002";
+  var engines = ["pdflatex", "xelatex", "lualatex", "latex"];
+  function bridgeRequest(path2, { method = "GET", token, data, binary, signal, timeout = 15e3 } = {}) {
+    return new Promise((resolve, reject) => {
+      signal?.throwIfAborted();
+      if (typeof GM_xmlhttpRequest !== "function") throw new Error(noHelper);
+      const headers = { "X-OLS-Client": localBridgeVersion };
+      if (token) headers["X-OLS-Token"] = token;
+      if (data) headers["Content-Type"] = "application/zip";
+      let request;
+      const deadline = setTimeout(() => {
+        done(reject, new Error(noHelper));
+        request?.abort();
+      }, timeout);
+      function done(callback, result) {
+        clearTimeout(deadline);
+        signal?.removeEventListener("abort", abort);
+        callback(result);
+      }
+      function abort() {
+        done(reject, signal.reason);
+        request?.abort();
+      }
+      signal?.addEventListener("abort", abort, { once: true });
+      const fail = () => done(reject, new Error(noHelper));
+      try {
+        request = GM_xmlhttpRequest({
+          method,
+          url: localTexOrigin + path2,
+          headers,
+          data,
+          anonymous: true,
+          redirect: "error",
+          responseType: binary ? "arraybuffer" : "json",
+          onload(response) {
+            if (response.finalUrl && new URL(response.finalUrl).origin !== localTexOrigin) return fail();
+            done(resolve, response);
+          },
+          onabort: fail,
+          onerror: fail,
+          ontimeout: fail
+        });
+      } catch {
+        fail();
+      }
+    });
+  }
+  async function downloadProject(fetch2, url, signal) {
+    const response = await fetch2(url, { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(12e4)]) });
     if (!response.ok) throw new Error("\u65E0\u6CD5\u4E0B\u8F7D\u9879\u76EE\u6E90\u7801\uFF08HTTP " + response.status + "\uFF09\u3002");
     if (!response.body) throw new Error("Overleaf \u672A\u8FD4\u56DE\u9879\u76EE ZIP\u3002");
-    if (Number(response.headers.get("content-length")) > maxProjectZip) {
-      throw new Error("\u672C\u5730\u7F16\u8BD1\u652F\u6301 128 MB \u4EE5\u5185\u7684\u9879\u76EE ZIP\u3002");
-    }
+    if (Number(response.headers.get("content-length")) > maxProjectZip) throw new Error(zipLimit);
     const chunks = [];
     let length = 0;
     const reader = response.body.getReader();
@@ -39137,78 +39185,350 @@ ${output}
         length += value.length;
         if (length > maxProjectZip) {
           await reader.cancel();
-          throw new Error("\u672C\u5730\u7F16\u8BD1\u652F\u6301 128 MB \u4EE5\u5185\u7684\u9879\u76EE ZIP\u3002");
+          throw new Error(zipLimit);
         }
         chunks.push(value);
       }
     } finally {
       reader.releaseLock();
     }
-    const zip = new Uint8Array(length);
-    let offset = 0;
-    for (const chunk of chunks) {
-      zip.set(chunk, offset);
-      offset += chunk.length;
-    }
-    if (zip[0] !== 80 || zip[1] !== 75) throw new Error("Overleaf \u672A\u8FD4\u56DE\u9879\u76EE ZIP\uFF0C\u8BF7\u68C0\u67E5\u767B\u5F55\u72B6\u6001\u3002");
-    return zip.buffer;
+    const zip = new Blob(chunks, { type: "application/zip" });
+    const signature = new Uint8Array(await zip.slice(0, 2).arrayBuffer());
+    if (signature[0] !== 80 || signature[1] !== 75) throw new Error("Overleaf \u672A\u8FD4\u56DE\u9879\u76EE ZIP\uFF0C\u8BF7\u68C0\u67E5\u767B\u5F55\u72B6\u6001\u3002");
+    return zip;
   }
-  function mountLocalTexButton() {
-    const { pathname, origin } = window.location;
-    const projectPath = /^\/project\/([a-f\d]{24})\/?$/i.exec(pathname)?.[1];
-    if (!projectPath || !isOverleafOrigin(origin)) return;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "ols-button ols-local-tex";
-    const label = "\u672C\u5730\u7F16\u8BD1";
-    const status = document.createElement("span");
-    status.className = "ols-local-tex-status";
-    status.setAttribute("role", "status");
-    status.hidden = true;
-    const archiveUrl = "/project/" + projectPath + "/download/zip";
-    const setStatus = (message) => {
-      status.textContent = message;
-      status.hidden = !message;
-    };
-    button.textContent = label;
-    button.title = "\u7528\u672C\u673A TeX \u7F16\u8BD1\u5F53\u524D\u9879\u76EE\uFF0C\u7ED3\u679C\u5728\u672C\u5730\u6807\u7B7E\u9875\u6253\u5F00";
-    document.body.append(button, status);
-    button.addEventListener("click", () => {
-      const session = window.crypto.randomUUID();
-      const fragment = new URLSearchParams({ session, origin });
-      const popup = window.open(localTexOrigin + "/#" + fragment, "_blank");
-      if (!popup) {
-        setStatus("\u8BF7\u5141\u8BB8 Overleaf \u6253\u5F00\u672C\u5730\u7F16\u8BD1\u7ED3\u679C\u6807\u7B7E\u9875\u3002");
-        return;
+  function decodeError(response) {
+    let json2 = response.response;
+    if (json2 && typeof json2.byteLength === "number") {
+      try {
+        json2 = JSON.parse(new TextDecoder().decode(json2));
+      } catch {
+        json2 = null;
       }
-      setStatus("");
-      button.disabled = true;
-      button.textContent = "\u6B63\u5728\u8FDE\u63A5\u672C\u5730\u7F16\u8BD1\u5668\u2026";
-      const timeout = setTimeout(() => {
-        window.removeEventListener("message", receive);
-        button.disabled = false;
-        button.textContent = label;
-        setStatus("\u672A\u8FDE\u63A5\u672C\u5730\u52A9\u624B\u3002\u8BF7\u8FD0\u884C node overleaf-local-tex.cjs\uFF0C\u518D\u70B9\u51FB\u672C\u5730\u7F16\u8BD1\u3002");
-      }, 15e3);
-      async function receive(event) {
-        if (event.origin !== localTexOrigin || event.source !== popup || event.data?.type !== localTexReady || event.data.session !== session) return;
-        window.removeEventListener("message", receive);
-        clearTimeout(timeout);
-        button.textContent = "\u6B63\u5728\u4E0B\u8F7D\u9879\u76EE\u6E90\u7801\u2026";
+    }
+    const error = new Error(json2?.error || noHelper);
+    error.log = json2?.log;
+    error.compileStatus = json2?.compileStatus;
+    return error;
+  }
+  async function requestBody(input, init) {
+    if (typeof init?.body === "string") return JSON.parse(init.body);
+    return typeof input?.clone === "function" ? input.clone().json() : {};
+  }
+  function contentType(name) {
+    if (name.endsWith(".pdf")) return "application/pdf";
+    if (name.endsWith(".zip")) return "application/zip";
+    if (name.endsWith(".log") || name.endsWith(".blg")) return "text/plain; charset=utf-8";
+    return "application/octet-stream";
+  }
+  function installLocalTex() {
+    const page = typeof unsafeWindow === "object" ? unsafeWindow : window;
+    const { document: document2, location: { pathname, origin } } = page;
+    const project2 = /^\/project\/[a-f\d]{24}(?=\/|$)/i.exec(pathname)?.[0];
+    if (!project2 || !isOverleafOrigin(origin) || typeof page.fetch !== "function") return;
+    const nativeFetch = page.fetch.bind(page);
+    const jsonResponse = (data, status2 = 200) => new page.Response(JSON.stringify(data), {
+      status: status2,
+      headers: { "Content-Type": "application/json" }
+    });
+    const setting = "ols-local-tex:" + project2;
+    let local = false;
+    let compiler = "";
+    try {
+      local = page.localStorage.getItem(setting) === "local";
+      compiler = page.localStorage.getItem(setting + ":engine");
+    } catch {
+    }
+    let helper, activeJob, cloudCompiling = 0, status, latestPdf, browserPreview, browserPdfUrl;
+    const failureLogs = /* @__PURE__ */ new Map();
+    function report(message) {
+      if (!status && message && document2.body) {
+        status = document2.createElement("span");
+        status.className = "ols-local-tex-status";
+        status.setAttribute("role", "status");
+        document2.body.append(status);
+      }
+      if (status) {
+        status.textContent = message;
+        status.hidden = !message;
+      }
+    }
+    async function connect(signal) {
+      if (helper) return helper;
+      const response = await bridgeRequest("/ide/status", { signal });
+      if (response.status !== 200 || !response.response?.token) throw decodeError(response);
+      helper = response.response;
+      return helper;
+    }
+    async function endpoint(path2, options = {}) {
+      const connection = await connect(options.signal);
+      let response = await bridgeRequest(path2, { ...options, token: connection.token });
+      if (response.status === 403) {
+        if (helper === connection) helper = void 0;
+        const next = await connect(options.signal);
+        response = await bridgeRequest(path2, { ...options, token: next.token });
+      }
+      if (response.status !== 200) throw decodeError(response);
+      return response.response;
+    }
+    const outputPath = (id, name) => project2 + "/build/" + id + "/output/" + name.split("/").map(encodeURIComponent).join("/");
+    function compileResponse(id, editorId, resultStatus, files) {
+      const makeFile = ({ path: path2, size, type }) => ({
+        path: path2,
+        size,
+        type,
+        build: id,
+        editorId: editorId || id.slice(4),
+        url: outputPath(id, path2),
+        ranges: []
+      });
+      return jsonResponse({
+        status: resultStatus,
+        outputFiles: files.map(makeFile),
+        pdfCachingMinChunkSize: 0,
+        outputFilesArchive: files.length > 1 ? makeFile({ path: "output.zip", type: "zip" }) : void 0
+      });
+    }
+    async function compile(input, init, nativeSignal) {
+      if (activeJob) return jsonResponse({ status: "compile-in-progress" });
+      const job = { id: "ols-" + page.crypto.randomUUID(), controller: new AbortController() };
+      const signal = nativeSignal ? AbortSignal.any([nativeSignal, job.controller.signal]) : job.controller.signal;
+      activeJob = job;
+      let body;
+      report("");
+      try {
+        body = await requestBody(input, init);
+        await connect(signal);
+        const archive = await downloadProject(nativeFetch, project2 + "/download/zip", signal);
+        const selected = document2.querySelector('select#compiler, select#settings-compiler, select[name="compiler"]')?.value;
+        const engine = [body.compiler, selected, compiler].find((value) => engines.includes(value)) ?? "auto";
+        const params = new URLSearchParams({
+          request: job.id,
+          main: (body.rootResourcePath ?? "").replace(/^\/+/, ""),
+          engine,
+          draft: body.draft ? "1" : "0",
+          halt: body.stopOnFirstError ? "1" : "0"
+        });
+        const result = await endpoint("/ide/compile?" + params, { method: "POST", data: archive, signal, timeout: 10 * 60 * 1e3 });
+        if (result.status === "success") latestPdf = void 0;
+        return compileResponse(job.id, body.editorId, result.status, result.files);
+      } catch (error) {
+        if (signal.aborted) return jsonResponse({ status: "terminated" });
+        report(error.message);
+        const log = "! " + error.message + "\n" + (error.log ?? "");
+        failureLogs.set(job.id, log);
+        if (failureLogs.size > 4) failureLogs.delete(failureLogs.keys().next().value);
+        return compileResponse(job.id, body?.editorId, error.compileStatus ?? "failure", [
+          { path: "output.log", size: new Blob([log]).size, type: "log" }
+        ]);
+      } finally {
+        if (activeJob === job) activeJob = void 0;
+      }
+    }
+    function output(url) {
+      const prefix = url.pathname.startsWith("/download" + project2) ? "/download" + project2 : project2;
+      const base = prefix + "/build/";
+      if (url.origin !== origin || !url.pathname.startsWith(base)) return null;
+      const match = /^([^/]+)\/output\/(.+)$/.exec(url.pathname.slice(base.length));
+      if (!match || !isLocalBuild(match[1])) return null;
+      return { id: match[1], name: decodeURIComponent(match[2]) };
+    }
+    async function fileBytes({ id, name }, signal) {
+      const failed = name === "output.log" && failureLogs.get(id);
+      if (failed) return new TextEncoder().encode(failed);
+      const path2 = "/ide/build/" + id + "/file?" + new URLSearchParams({ name });
+      if (name !== "output.pdf") return endpoint(path2, { binary: true, signal, timeout: 12e4 });
+      signal?.throwIfAborted();
+      if (latestPdf?.id !== id) {
+        const pdf = { id, bytes: endpoint(path2, { binary: true, timeout: 12e4 }) };
+        latestPdf = pdf;
+        pdf.bytes.catch(() => {
+          if (latestPdf === pdf) latestPdf = void 0;
+        });
+      }
+      return latestPdf.bytes;
+    }
+    async function serveFile(file, signal, head, range) {
+      try {
+        const bytes = await fileBytes(file, signal);
+        signal?.throwIfAborted();
+        const size = bytes.byteLength;
+        const headers = { "Content-Type": contentType(file.name), "Content-Length": String(size) };
+        if (file.name.endsWith(".pdf")) headers["Accept-Ranges"] = "bytes";
+        const match = !head && /^bytes=(\d+)-(\d*)$/.exec(range ?? "");
+        if (match) {
+          const start = Number(match[1]);
+          const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+          if (start > end) return new page.Response(null, {
+            status: 416,
+            headers: { "Content-Range": "bytes */" + size }
+          });
+          headers["Content-Range"] = "bytes " + start + "-" + end + "/" + size;
+          headers["Content-Length"] = String(end - start + 1);
+          return new page.Response(bytes.slice(start, end + 1), { status: 206, headers });
+        }
+        return new page.Response(head ? null : bytes, { headers });
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        report(error.message);
+        return jsonResponse({ message: error.message }, 404);
+      }
+    }
+    async function sync(url, id, direction, signal) {
+      try {
+        return jsonResponse(await endpoint("/ide/build/" + id + "/sync/" + direction + url.search, { signal }));
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        report(error.message);
+        return jsonResponse({ message: error.message }, 404);
+      }
+    }
+    page.fetch = function(input, init) {
+      const address = typeof input === "object" && input?.url ? input.url : input;
+      let url;
+      try {
+        url = new URL(address, page.location.href);
+      } catch {
+        return nativeFetch(input, init);
+      }
+      if (url.origin !== origin || !url.pathname.startsWith(project2 + "/") && !url.pathname.startsWith("/download" + project2 + "/")) {
+        return nativeFetch(input, init);
+      }
+      const method = (init?.method ?? input?.method ?? "GET").toUpperCase();
+      const signal = init?.signal ?? input?.signal;
+      if (method === "POST" && url.pathname === project2 + "/compile") {
+        if (local) return compile(input, init, signal);
+        cloudCompiling++;
+        return nativeFetch(input, init).finally(() => cloudCompiling--);
+      }
+      if (method === "POST" && url.pathname === project2 + "/compile/stop") {
+        if (activeJob) {
+          const { id, controller } = activeJob;
+          controller.abort();
+          endpoint("/ide/stop?request=" + id, { method: "POST" }).catch(() => {
+          });
+          return Promise.resolve(jsonResponse({}));
+        }
+        if (local && !cloudCompiling) return Promise.resolve(jsonResponse({}));
+      }
+      if (method === "POST" && url.pathname === project2 + "/settings") {
+        const settings = requestBody(input, init).catch(() => ({}));
+        return nativeFetch(input, init).then(async (response) => {
+          if (response.ok) {
+            const { compiler: chosen } = await settings;
+            if (engines.includes(chosen)) {
+              compiler = chosen;
+              try {
+                page.localStorage.setItem(setting + ":engine", chosen);
+              } catch {
+              }
+            }
+          }
+          return response;
+        });
+      }
+      if (local && method === "DELETE" && url.pathname === project2 + "/output") return Promise.resolve(jsonResponse({}));
+      if (local && method === "GET" && url.pathname === project2 + "/output/cached/output.overleaf.json") {
+        return Promise.resolve(jsonResponse({}, 404));
+      }
+      if (method === "GET" || method === "HEAD") {
         try {
-          const zip = await downloadProject(archiveUrl);
-          popup.postMessage({ type: localTexProject, session, project: projectPath, zip }, localTexOrigin, [zip]);
-        } catch (reason) {
-          const error = "\u8BFB\u53D6\u9879\u76EE\u6E90\u7801\u5931\u8D25\u3002" + reason.message;
-          popup.postMessage({ type: localTexProject, session, error }, localTexOrigin);
-          setStatus(error);
-        } finally {
-          button.disabled = false;
-          button.textContent = label;
+          const file = output(url);
+          if (file) {
+            const range = new page.Headers(init?.headers ?? input?.headers).get("range");
+            return serveFile(file, signal, method === "HEAD", range);
+          }
+        } catch {
+          return nativeFetch(input, init);
         }
       }
-      window.addEventListener("message", receive);
+      if (method === "GET" && (url.pathname === project2 + "/sync/code" || url.pathname === project2 + "/sync/pdf")) {
+        const id = url.searchParams.get("buildId");
+        if (isLocalBuild(id)) return sync(url, id, url.pathname.endsWith("/code") ? "code" : "pdf", signal);
+      }
+      return nativeFetch(input, init);
+    };
+    async function download2(event) {
+      const link = event.target?.closest?.("a[href]");
+      if (!link) return;
+      let file;
+      try {
+        file = output(new URL(link.href));
+      } catch {
+        return;
+      }
+      if (!file) return;
+      event.preventDefault();
+      try {
+        const bytes = await fileBytes(file);
+        const url = page.URL.createObjectURL(new Blob([bytes], { type: contentType(file.name) }));
+        const save = document2.createElement("a");
+        const title = document2.querySelector('meta[name="ol-projectName"]')?.content;
+        save.href = url;
+        save.download = link.getAttribute("download") || (file.name === "output.pdf" && title ? title + ".pdf" : file.name.split("/").at(-1));
+        save.click();
+        setTimeout(() => page.URL.revokeObjectURL(url), 3e4);
+      } catch (error) {
+        report(error.message);
+      }
+    }
+    document2.addEventListener("click", download2);
+    document2.addEventListener("auxclick", (event) => {
+      if (event.button === 1) download2(event);
     });
+    function refreshBrowserPreview() {
+      const frame = document2.querySelector('iframe[title="PDF Preview"][src*="/build/ols-"]');
+      if (!frame) return;
+      const href = frame.src;
+      if (browserPreview?.frame === frame && browserPreview.href === href) return;
+      const file = output(new URL(href));
+      if (file?.name !== "output.pdf") return;
+      browserPreview = { frame, href };
+      fileBytes(file).then((bytes) => {
+        if (!frame.isConnected || frame.src !== href) return;
+        const url = page.URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        frame.src = url;
+        if (browserPdfUrl) page.URL.revokeObjectURL(browserPdfUrl);
+        browserPdfUrl = url;
+        browserPreview = void 0;
+      }).catch((error) => report(error.message));
+    }
+    function mountEditOption() {
+      const toggle = document2.getElementById(editMenuId);
+      const menu = toggle?.parentElement?.querySelector(":scope > .dropdown-menu");
+      if (!menu || menu.querySelector(".ols-local-tex-mode")) return;
+      const option = document2.createElement("button");
+      option.type = "button";
+      option.className = "dropdown-item ols-local-tex-mode";
+      option.setAttribute("role", "menuitemcheckbox");
+      option.setAttribute("aria-checked", String(local));
+      option.textContent = local ? "\u2713 \u672C\u5730\u7F16\u8BD1" : "\u672C\u5730\u7F16\u8BD1";
+      option.title = local && helper?.directory ? helper.directory : "\u7528\u672C\u673A TeX \u7F16\u8BD1\uFF0C\u5E76\u5728\u53F3\u4FA7\u9884\u89C8 PDF";
+      option.addEventListener("click", () => {
+        local = !local;
+        try {
+          page.localStorage.setItem(setting, local ? "local" : "cloud");
+        } catch {
+        }
+        report("");
+        if (toggle.getAttribute("aria-expanded") === "true") toggle.click();
+        document2.querySelector(".toolbar-pdf button.compile-button:not(:disabled)")?.click();
+      });
+      if (menu.matches("ul, ol")) {
+        const item = document2.createElement("li");
+        item.setAttribute("role", "none");
+        item.append(option);
+        menu.append(item);
+      } else {
+        menu.append(option);
+      }
+    }
+    new MutationObserver(() => {
+      mountEditOption();
+      if (local || latestPdf) refreshBrowserPreview();
+    }).observe(document2, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+    mountEditOption();
+    refreshBrowserPreview();
   }
 
   // src/main.js
@@ -39265,9 +39585,9 @@ ${output}
         toggleConceal
       });
       report();
-      mountLocalTexButton();
     };
     window.__overleafLatexSuite1 = true;
+    installLocalTex();
     let preferences = { ...defaults };
     let startupError = "";
     try {

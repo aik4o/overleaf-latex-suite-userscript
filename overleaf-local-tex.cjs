@@ -50,6 +50,30 @@ ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+
+fflate
+
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 */
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -113,10 +137,10 @@ var require_pend = __commonJS({
       self.pending += 1;
       var called = false;
       return onCb;
-      function onCb(err) {
+      function onCb(err2) {
         if (called) throw new Error("callback called twice");
         called = true;
-        self.error = self.error || err;
+        self.error = self.error || err2;
         self.pending -= 1;
         if (self.waiting.length > 0 && self.pending < self.max) {
           pendGo(self, self.waiting.shift());
@@ -149,9 +173,9 @@ var require_fd_slicer = __commonJS({
     exports2.BufferSlicer = BufferSlicer;
     exports2.FdSlicer = FdSlicer;
     util.inherits(FdSlicer, EventEmitter);
-    function FdSlicer(fd) {
+    function FdSlicer(fd2) {
       EventEmitter.call(this);
-      this.fd = fd;
+      this.fd = fd2;
       this.pend = new Pend();
       this.pend.max = 1;
       this.refCount = 0;
@@ -159,9 +183,9 @@ var require_fd_slicer = __commonJS({
     FdSlicer.prototype.read = function(buffer, offset, length, position, callback) {
       var self = this;
       self.pend.go(function(cb) {
-        fs.read(self.fd, buffer, offset, length, position, function(err, bytesRead, buffer2) {
+        fs.read(self.fd, buffer, offset, length, position, function(err2, bytesRead, buffer2) {
           cb();
-          callback(err, bytesRead, buffer2);
+          callback(err2, bytesRead, buffer2);
         });
       });
     };
@@ -177,9 +201,9 @@ var require_fd_slicer = __commonJS({
       if (self.refCount < 0) throw new Error("invalid unref");
       if (self.refCount > 0) return;
       fs.close(self.fd, onCloseDone);
-      function onCloseDone(err) {
-        if (err) {
-          self.emit("error", err);
+      function onCloseDone(err2) {
+        if (err2) {
+          self.emit("error", err2);
         } else {
           self.emit("close");
         }
@@ -208,9 +232,9 @@ var require_fd_slicer = __commonJS({
       }
       self.context.pend.go(function(cb) {
         var buffer = Buffer.allocUnsafe(toRead);
-        fs.read(self.context.fd, buffer, 0, toRead, self.pos, function(err, bytesRead) {
-          if (err) {
-            self.destroy(err);
+        fs.read(self.context.fd, buffer, 0, toRead, self.pos, function(err2, bytesRead) {
+          if (err2) {
+            self.destroy(err2);
           } else if (bytesRead === 0) {
             self.push(null);
             self._cleanup();
@@ -222,9 +246,9 @@ var require_fd_slicer = __commonJS({
         });
       });
     };
-    ReadStream.prototype._destroy = function(err, cb) {
+    ReadStream.prototype._destroy = function(err2, cb) {
       this._cleanup();
-      cb(err);
+      cb(err2);
     };
     ReadStream.prototype._cleanup = function() {
       if (this.context != null) {
@@ -555,11 +579,11 @@ var require_crc32 = __commonJS({
       755167117
     ]);
     function crc32(buf) {
-      let crc = -1;
-      for (let x of buf) {
-        crc = CRC_TABLE[(crc ^ x) & 255] ^ crc >>> 8;
+      let crc2 = -1;
+      for (let x2 of buf) {
+        crc2 = CRC_TABLE[(crc2 ^ x2) & 255] ^ crc2 >>> 8;
       }
-      return (crc ^ -1) >>> 0;
+      return (crc2 ^ -1) >>> 0;
     }
     module2.exports = crc32;
   }
@@ -593,39 +617,39 @@ var require_yauzl = __commonJS({
     exports2.Entry = Entry;
     exports2.LocalFileHeader = LocalFileHeader;
     exports2.RandomAccessReader = RandomAccessReader;
-    function openPromise(path2, options2) {
+    function openPromise(path3, options2) {
       return new Promise((resolve, reject) => {
-        open2(path2, { ...options2, lazyEntries: true }, function(err, zipfile) {
-          if (err) return reject(err);
+        open2(path3, { ...options2, lazyEntries: true }, function(err2, zipfile) {
+          if (err2) return reject(err2);
           resolve(zipfile);
         });
       });
     }
-    function fromFdPromise(fd, options2) {
+    function fromFdPromise(fd2, options2) {
       return new Promise((resolve, reject) => {
-        fromFd(fd, { ...options2, lazyEntries: true }, function(err, zipfile) {
-          if (err) return reject(err);
+        fromFd(fd2, { ...options2, lazyEntries: true }, function(err2, zipfile) {
+          if (err2) return reject(err2);
           resolve(zipfile);
         });
       });
     }
     function fromBufferPromise(buffer, options2) {
       return new Promise((resolve, reject) => {
-        fromBuffer(buffer, { ...options2, lazyEntries: true }, function(err, zipfile) {
-          if (err) return reject(err);
+        fromBuffer(buffer, { ...options2, lazyEntries: true }, function(err2, zipfile) {
+          if (err2) return reject(err2);
           resolve(zipfile);
         });
       });
     }
     function fromRandomAccessReaderPromise(reader, totalSize, options2) {
       return new Promise((resolve, reject) => {
-        fromRandomAccessReader(reader, totalSize, { ...options2, lazyEntries: true }, function(err, zipfile) {
-          if (err) return reject(err);
+        fromRandomAccessReader(reader, totalSize, { ...options2, lazyEntries: true }, function(err2, zipfile) {
+          if (err2) return reject(err2);
           resolve(zipfile);
         });
       });
     }
-    function open2(path2, options2, callback) {
+    function open2(path3, options2, callback) {
       if (typeof options2 === "function") {
         callback = options2;
         options2 = null;
@@ -637,15 +661,15 @@ var require_yauzl = __commonJS({
       if (options2.validateEntrySizes == null) options2.validateEntrySizes = true;
       if (options2.strictFileNames == null) options2.strictFileNames = false;
       if (callback == null) callback = defaultCallback;
-      fs.open(path2, "r", function(err, fd) {
-        if (err) return callback(err);
-        fromFd(fd, options2, function(err2, zipfile) {
-          if (err2) fs.close(fd, defaultCallback);
-          callback(err2, zipfile);
+      fs.open(path3, "r", function(err2, fd2) {
+        if (err2) return callback(err2);
+        fromFd(fd2, options2, function(err3, zipfile) {
+          if (err3) fs.close(fd2, defaultCallback);
+          callback(err3, zipfile);
         });
       });
     }
-    function fromFd(fd, options2, callback) {
+    function fromFd(fd2, options2, callback) {
       if (typeof options2 === "function") {
         callback = options2;
         options2 = null;
@@ -657,9 +681,9 @@ var require_yauzl = __commonJS({
       if (options2.validateEntrySizes == null) options2.validateEntrySizes = true;
       if (options2.strictFileNames == null) options2.strictFileNames = false;
       if (callback == null) callback = defaultCallback;
-      fs.fstat(fd, function(err, stats) {
-        if (err) return callback(err);
-        var reader = new fd_slicer.FdSlicer(fd);
+      fs.fstat(fd2, function(err2, stats) {
+        if (err2) return callback(err2);
+        var reader = new fd_slicer.FdSlicer(fd2);
         fromRandomAccessReader(reader, stats.size, options2, callback);
       });
     }
@@ -701,11 +725,11 @@ var require_yauzl = __commonJS({
       var bufferSize = Math.min(zip64EocdlSize + eocdrWithoutCommentSize + maxCommentSize, totalSize);
       var buffer = newBuffer(bufferSize);
       var bufferReadStart = totalSize - buffer.length;
-      readAndAssertNoEof(reader, buffer, 0, bufferSize, bufferReadStart, function(err) {
-        if (err) return callback(err);
-        for (var i = bufferSize - eocdrWithoutCommentSize; i >= 0; i -= 1) {
-          if (buffer.readUInt32LE(i) !== 101010256) continue;
-          var eocdrBuffer = buffer.subarray(i);
+      readAndAssertNoEof(reader, buffer, 0, bufferSize, bufferReadStart, function(err2) {
+        if (err2) return callback(err2);
+        for (var i2 = bufferSize - eocdrWithoutCommentSize; i2 >= 0; i2 -= 1) {
+          if (buffer.readUInt32LE(i2) !== 101010256) continue;
+          var eocdrBuffer = buffer.subarray(i2);
           var diskNumber = eocdrBuffer.readUInt16LE(4);
           var entryCount = eocdrBuffer.readUInt16LE(10);
           var centralDirectoryOffset = eocdrBuffer.readUInt32LE(16);
@@ -715,12 +739,12 @@ var require_yauzl = __commonJS({
             return callback(new Error("Invalid comment length. Expected: " + expectedCommentLength + ". Found: " + commentLength + ". Are there extra bytes at the end of the file? Or is the end of central dir signature `PK\u263A\u263B` in the comment?"));
           }
           var comment = decodeStrings ? decodeBuffer(eocdrBuffer.subarray(22), false) : eocdrBuffer.subarray(22);
-          if (i - zip64EocdlSize >= 0 && buffer.readUInt32LE(i - zip64EocdlSize) === 117853008) {
-            var zip64EocdlBuffer = buffer.subarray(i - zip64EocdlSize, i - zip64EocdlSize + zip64EocdlSize);
+          if (i2 - zip64EocdlSize >= 0 && buffer.readUInt32LE(i2 - zip64EocdlSize) === 117853008) {
+            var zip64EocdlBuffer = buffer.subarray(i2 - zip64EocdlSize, i2 - zip64EocdlSize + zip64EocdlSize);
             var zip64EocdrOffset = readUInt64LE(zip64EocdlBuffer, 8);
             var zip64EocdrBuffer = newBuffer(56);
-            return readAndAssertNoEof(reader, zip64EocdrBuffer, 0, zip64EocdrBuffer.length, zip64EocdrOffset, function(err2) {
-              if (err2) return callback(err2);
+            return readAndAssertNoEof(reader, zip64EocdrBuffer, 0, zip64EocdrBuffer.length, zip64EocdrOffset, function(err3) {
+              if (err3) return callback(err3);
               if (zip64EocdrBuffer.readUInt32LE(0) !== 101075792) {
                 return callback(new Error("invalid zip64 end of central directory record signature"));
               }
@@ -746,8 +770,8 @@ var require_yauzl = __commonJS({
       var self = this;
       EventEmitter.call(self);
       self.reader = reader;
-      self.reader.on("error", function(err) {
-        emitError(self, err);
+      self.reader.on("error", function(err2) {
+        emitError(self, err2);
       });
       self.reader.once("close", function() {
         self.emit("close");
@@ -772,14 +796,14 @@ var require_yauzl = __commonJS({
       this.isOpen = false;
       this.reader.unref();
     };
-    function emitErrorAndAutoClose(self, err) {
+    function emitErrorAndAutoClose(self, err2) {
       if (self.autoClose) self.close();
-      emitError(self, err);
+      emitError(self, err2);
     }
-    function emitError(self, err) {
+    function emitError(self, err2) {
       if (self.emittedError) return;
       self.emittedError = true;
-      self.emit("error", err);
+      self.emit("error", err2);
     }
     ZipFile.prototype.readEntry = function() {
       if (!this.lazyEntries) throw new Error("readEntry() called without lazyEntries:true");
@@ -797,8 +821,8 @@ var require_yauzl = __commonJS({
       }
       if (self.emittedError) return;
       var buffer = newBuffer(46);
-      readAndAssertNoEof(self.reader, buffer, 0, buffer.length, self.readEntryCursor, function(err) {
-        if (err) return emitErrorAndAutoClose(self, err);
+      readAndAssertNoEof(self.reader, buffer, 0, buffer.length, self.readEntryCursor, function(err2) {
+        if (err2) return emitErrorAndAutoClose(self, err2);
         if (self.emittedError) return;
         var entry = new Entry();
         var signature = buffer.readUInt32LE(0);
@@ -821,8 +845,8 @@ var require_yauzl = __commonJS({
         if (entry.generalPurposeBitFlag & 64) return emitErrorAndAutoClose(self, new Error("strong encryption is not supported"));
         self.readEntryCursor += 46;
         buffer = newBuffer(entry.fileNameLength + entry.extraFieldLength + entry.fileCommentLength);
-        readAndAssertNoEof(self.reader, buffer, 0, buffer.length, self.readEntryCursor, function(err2) {
-          if (err2) return emitErrorAndAutoClose(self, err2);
+        readAndAssertNoEof(self.reader, buffer, 0, buffer.length, self.readEntryCursor, function(err3) {
+          if (err3) return emitErrorAndAutoClose(self, err3);
           if (self.emittedError) return;
           entry.fileNameRaw = buffer.subarray(0, entry.fileNameLength);
           var fileCommentStart = entry.fileNameLength + entry.extraFieldLength;
@@ -830,8 +854,8 @@ var require_yauzl = __commonJS({
           entry.fileCommentRaw = buffer.subarray(fileCommentStart, fileCommentStart + entry.fileCommentLength);
           try {
             entry.extraFields = parseExtraFields(entry.extraFieldRaw);
-          } catch (err3) {
-            return emitErrorAndAutoClose(self, err3);
+          } catch (err4) {
+            return emitErrorAndAutoClose(self, err4);
           }
           if (self.decodeStrings) {
             var isUtf8 = (entry.generalPurposeBitFlag & 2048) !== 0;
@@ -846,8 +870,8 @@ var require_yauzl = __commonJS({
           entry.comment = entry.fileComment;
           self.readEntryCursor += buffer.length;
           self.entriesRead += 1;
-          for (var i = 0; i < entry.extraFields.length; i++) {
-            var extraField = entry.extraFields[i];
+          for (var i2 = 0; i2 < entry.extraFields.length; i2++) {
+            var extraField = entry.extraFields[i2];
             if (extraField.id !== 1) continue;
             var zip64EiefBuffer = extraField.data;
             var index = 0;
@@ -915,11 +939,11 @@ var require_yauzl = __commonJS({
         cleanup();
         resolve({ done: true });
       }
-      function onError(err) {
+      function onError(err2) {
         let { reject } = pendingResolveReject;
         pendingResolveReject = null;
         cleanup();
-        reject(err);
+        reject(err2);
       }
       return {
         [Symbol.asyncIterator]() {
@@ -1012,8 +1036,8 @@ var require_yauzl = __commonJS({
       } else {
         return callback(new Error("unsupported compression method: " + entry.compressionMethod));
       }
-      self.readLocalFileHeader(entry, { minimal: true }, function(err, localFileHeader) {
-        if (err) return callback(err);
+      self.readLocalFileHeader(entry, { minimal: true }, function(err2, localFileHeader) {
+        if (err2) return callback(err2);
         self.openReadStreamLowLevel(
           localFileHeader.fileDataStart,
           entry.compressedSize,
@@ -1036,17 +1060,17 @@ var require_yauzl = __commonJS({
       if (decompress) {
         var destroyed = false;
         var inflateFilter = zlib.createInflateRaw();
-        readStream.on("error", function(err) {
+        readStream.on("error", function(err2) {
           setImmediate(function() {
-            if (!destroyed) inflateFilter.emit("error", err);
+            if (!destroyed) inflateFilter.emit("error", err2);
           });
         });
         readStream.pipe(inflateFilter);
         if (self.validateEntrySizes) {
           endpointStream = new AssertByteCountStream(uncompressedSize);
-          inflateFilter.on("error", function(err) {
+          inflateFilter.on("error", function(err2) {
             setImmediate(function() {
-              if (!destroyed) endpointStream.emit("error", err);
+              if (!destroyed) endpointStream.emit("error", err2);
             });
           });
           inflateFilter.pipe(endpointStream);
@@ -1071,9 +1095,9 @@ var require_yauzl = __commonJS({
       if (options2 == null) options2 = {};
       self.reader.ref();
       var buffer = newBuffer(30);
-      readAndAssertNoEof(self.reader, buffer, 0, buffer.length, entry.relativeOffsetOfLocalHeader, function(err) {
+      readAndAssertNoEof(self.reader, buffer, 0, buffer.length, entry.relativeOffsetOfLocalHeader, function(err2) {
         try {
-          if (err) return callback(err);
+          if (err2) return callback(err2);
           var signature = buffer.readUInt32LE(0);
           if (signature !== 67324752) {
             return callback(new Error("invalid local file header signature: 0x" + signature.toString(16)));
@@ -1101,9 +1125,9 @@ var require_yauzl = __commonJS({
           localFileHeader.extraFieldLength = extraFieldLength;
           buffer = newBuffer(fileNameLength + extraFieldLength);
           self.reader.ref();
-          readAndAssertNoEof(self.reader, buffer, 0, buffer.length, entry.relativeOffsetOfLocalHeader + 30, function(err2) {
+          readAndAssertNoEof(self.reader, buffer, 0, buffer.length, entry.relativeOffsetOfLocalHeader + 30, function(err3) {
             try {
-              if (err2) return callback(err2);
+              if (err3) return callback(err3);
               localFileHeader.fileName = buffer.subarray(0, fileNameLength);
               localFileHeader.extraField = buffer.subarray(fileNameLength);
               return callback(null, localFileHeader);
@@ -1118,24 +1142,24 @@ var require_yauzl = __commonJS({
     };
     ZipFile.prototype.openReadStreamPromise = function(entry, options2) {
       return new Promise((resolve, reject) => {
-        this.openReadStream(entry, options2, function(err, readStream) {
-          if (err) return reject(err);
+        this.openReadStream(entry, options2, function(err2, readStream) {
+          if (err2) return reject(err2);
           resolve(readStream);
         });
       });
     };
     ZipFile.prototype.openReadStreamLowLevelPromise = function(fileDataStart, compressedSize, relativeStart, relativeEnd, decompress, uncompressedSize) {
       return new Promise((resolve, reject) => {
-        this.openReadStream(fileDataStart, compressedSize, relativeStart, relativeEnd, decompress, uncompressedSize, function(err, readStream) {
-          if (err) return reject(err);
+        this.openReadStream(fileDataStart, compressedSize, relativeStart, relativeEnd, decompress, uncompressedSize, function(err2, readStream) {
+          if (err2) return reject(err2);
           resolve(readStream);
         });
       });
     };
     ZipFile.prototype.readLocalFileHeaderPromise = function(entry, options2) {
       return new Promise((resolve, reject) => {
-        this.readLocalFileHeader(entry, options2, function(err, localFileHeader) {
-          if (err) return reject(err);
+        this.readLocalFileHeader(entry, options2, function(err2, localFileHeader) {
+          if (err2) return reject(err2);
           resolve(localFileHeader);
         });
       });
@@ -1145,8 +1169,8 @@ var require_yauzl = __commonJS({
     Entry.prototype.getLastModDate = function(options2) {
       if (options2 == null) options2 = {};
       if (!options2.forceDosFormat) {
-        for (var i = 0; i < this.extraFields.length; i++) {
-          var extraField = this.extraFields[i];
+        for (var i2 = 0; i2 < this.extraFields.length; i2++) {
+          var extraField = this.extraFields[i2];
           if (extraField.id === 21589) {
             var data = extraField.data;
             if (data.length < 5) continue;
@@ -1197,8 +1221,8 @@ var require_yauzl = __commonJS({
     }
     function getFileNameLowLevel(generalPurposeBitFlag, fileNameBuffer, extraFields, strictFileNames) {
       var fileName = null;
-      for (var i = 0; i < extraFields.length; i++) {
-        var extraField = extraFields[i];
+      for (var i2 = 0; i2 < extraFields.length; i2++) {
+        var extraField = extraFields[i2];
         if (extraField.id === 28789) {
           if (extraField.data.length < 6) {
             continue;
@@ -1237,11 +1261,11 @@ var require_yauzl = __commonJS({
     }
     function parseExtraFields(extraFieldBuffer) {
       var extraFields = [];
-      var i = 0;
-      while (i < extraFieldBuffer.length - 3) {
-        var headerId = extraFieldBuffer.readUInt16LE(i + 0);
-        var dataSize = extraFieldBuffer.readUInt16LE(i + 2);
-        var dataStart = i + 4;
+      var i2 = 0;
+      while (i2 < extraFieldBuffer.length - 3) {
+        var headerId = extraFieldBuffer.readUInt16LE(i2 + 0);
+        var dataSize = extraFieldBuffer.readUInt16LE(i2 + 2);
+        var dataStart = i2 + 4;
         var dataEnd = dataStart + dataSize;
         if (dataEnd > extraFieldBuffer.length) throw new Error("extra field length exceeds extra field buffer size");
         var dataBuffer = extraFieldBuffer.subarray(dataStart, dataEnd);
@@ -1249,7 +1273,7 @@ var require_yauzl = __commonJS({
           id: headerId,
           data: dataBuffer
         });
-        i = dataEnd;
+        i2 = dataEnd;
       }
       return extraFields;
     }
@@ -1259,8 +1283,8 @@ var require_yauzl = __commonJS({
           callback(null, newBuffer(0));
         });
       }
-      reader.read(buffer, offset, length, position, function(err, bytesRead) {
-        if (err) return callback(err);
+      reader.read(buffer, offset, length, position, function(err2, bytesRead) {
+        if (err2) return callback(err2);
         if (bytesRead < length) {
           return callback(new Error("unexpected EOF"));
         }
@@ -1302,8 +1326,8 @@ var require_yauzl = __commonJS({
       if (self.refCount > 0) return;
       if (self.refCount < 0) throw new Error("invalid unref");
       self.close(onCloseDone);
-      function onCloseDone(err) {
-        if (err) return self.emit("error", err);
+      function onCloseDone(err2) {
+        if (err2) return self.emit("error", err2);
         self.emit("close");
       }
     };
@@ -1321,9 +1345,9 @@ var require_yauzl = __commonJS({
       var stream = this._readStreamForRange(start, end);
       var destroyed = false;
       var refUnrefFilter = new RefUnrefFilter(this);
-      stream.on("error", function(err) {
+      stream.on("error", function(err2) {
         setImmediate(function() {
-          if (!destroyed) refUnrefFilter.emit("error", err);
+          if (!destroyed) refUnrefFilter.emit("error", err2);
         });
       });
       installDestroyFn(refUnrefFilter, function() {
@@ -1332,9 +1356,9 @@ var require_yauzl = __commonJS({
         stream.destroy();
       });
       var byteCounter = new AssertByteCountStream(end - start);
-      refUnrefFilter.on("error", function(err) {
+      refUnrefFilter.on("error", function(err2) {
         setImmediate(function() {
-          if (!destroyed) byteCounter.emit("error", err);
+          if (!destroyed) byteCounter.emit("error", err2);
         });
       });
       installDestroyFn(byteCounter, function() {
@@ -1387,8 +1411,8 @@ var require_yauzl = __commonJS({
         return buffer.toString("utf8");
       } else {
         var result = "";
-        for (var i = 0; i < buffer.length; i++) {
-          result += cp437[buffer[i]];
+        for (var i2 = 0; i2 < buffer.length; i2++) {
+          result += cp437[buffer[i2]];
         }
         return result;
       }
@@ -1410,23 +1434,739 @@ var require_yauzl = __commonJS({
     }
     function installDestroyFn(stream, fn) {
       if (typeof stream.destroy === "function") {
-        stream._destroy = function(err, cb) {
+        stream._destroy = function(err2, cb) {
           fn();
-          if (cb != null) cb(err);
+          if (cb != null) cb(err2);
         };
       } else {
         stream.destroy = fn;
       }
     }
-    function defaultCallback(err) {
-      if (err) throw err;
+    function defaultCallback(err2) {
+      if (err2) throw err2;
     }
   }
 });
 
 // local-tex/server.mjs
 var import_node_crypto = require("node:crypto");
+var import_node_fs2 = require("node:fs");
+var import_promises3 = require("node:fs/promises");
 var import_node_http = __toESM(require("node:http"), 1);
+var import_promises4 = require("node:stream/promises");
+
+// node_modules/fflate/esm/index.mjs
+var import_module = require("module");
+var require2 = (0, import_module.createRequire)("/");
+var Worker;
+try {
+  Worker = require2("worker_threads").Worker;
+} catch (e) {
+}
+var u8 = Uint8Array;
+var u16 = Uint16Array;
+var i32 = Int32Array;
+var fleb = new u8([
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  1,
+  1,
+  2,
+  2,
+  2,
+  2,
+  3,
+  3,
+  3,
+  3,
+  4,
+  4,
+  4,
+  4,
+  5,
+  5,
+  5,
+  5,
+  0,
+  /* unused */
+  0,
+  0,
+  /* impossible */
+  0
+]);
+var fdeb = new u8([
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  2,
+  2,
+  3,
+  3,
+  4,
+  4,
+  5,
+  5,
+  6,
+  6,
+  7,
+  7,
+  8,
+  8,
+  9,
+  9,
+  10,
+  10,
+  11,
+  11,
+  12,
+  12,
+  13,
+  13,
+  /* unused */
+  0,
+  0
+]);
+var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
+var freb = function(eb, start) {
+  var b = new u16(31);
+  for (var i2 = 0; i2 < 31; ++i2) {
+    b[i2] = start += 1 << eb[i2 - 1];
+  }
+  var r = new i32(b[30]);
+  for (var i2 = 1; i2 < 30; ++i2) {
+    for (var j = b[i2]; j < b[i2 + 1]; ++j) {
+      r[j] = j - b[i2] << 5 | i2;
+    }
+  }
+  return { b, r };
+};
+var _a = freb(fleb, 2);
+var fl = _a.b;
+var revfl = _a.r;
+fl[28] = 258, revfl[258] = 28;
+var _b = freb(fdeb, 0);
+var fd = _b.b;
+var revfd = _b.r;
+var rev = new u16(32768);
+for (i = 0; i < 32768; ++i) {
+  x = (i & 43690) >> 1 | (i & 21845) << 1;
+  x = (x & 52428) >> 2 | (x & 13107) << 2;
+  x = (x & 61680) >> 4 | (x & 3855) << 4;
+  rev[i] = ((x & 65280) >> 8 | (x & 255) << 8) >> 1;
+}
+var x;
+var i;
+var hMap = (function(cd, mb, r) {
+  var s = cd.length;
+  var i2 = 0;
+  var l = new u16(mb);
+  for (; i2 < s; ++i2) {
+    if (cd[i2])
+      ++l[cd[i2] - 1];
+  }
+  var le = new u16(mb);
+  for (i2 = 1; i2 < mb; ++i2) {
+    le[i2] = le[i2 - 1] + l[i2 - 1] << 1;
+  }
+  var co;
+  if (r) {
+    co = new u16(1 << mb);
+    var rvb = 15 - mb;
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        var sv = i2 << 4 | cd[i2];
+        var r_1 = mb - cd[i2];
+        var v = le[cd[i2] - 1]++ << r_1;
+        for (var m = v | (1 << r_1) - 1; v <= m; ++v) {
+          co[rev[v] >> rvb] = sv;
+        }
+      }
+    }
+  } else {
+    co = new u16(s);
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        co[i2] = rev[le[cd[i2] - 1]++] >> 15 - cd[i2];
+      }
+    }
+  }
+  return co;
+});
+var flt = new u8(288);
+for (i = 0; i < 144; ++i)
+  flt[i] = 8;
+var i;
+for (i = 144; i < 256; ++i)
+  flt[i] = 9;
+var i;
+for (i = 256; i < 280; ++i)
+  flt[i] = 7;
+var i;
+for (i = 280; i < 288; ++i)
+  flt[i] = 8;
+var i;
+var fdt = new u8(32);
+for (i = 0; i < 32; ++i)
+  fdt[i] = 5;
+var i;
+var flm = /* @__PURE__ */ hMap(flt, 9, 0);
+var fdm = /* @__PURE__ */ hMap(fdt, 5, 0);
+var shft = function(p) {
+  return (p + 7) / 8 | 0;
+};
+var slc = function(v, s, e) {
+  if (s == null || s < 0)
+    s = 0;
+  if (e == null || e > v.length)
+    e = v.length;
+  return new u8(v.subarray(s, e));
+};
+var ec = [
+  "unexpected EOF",
+  "invalid block type",
+  "invalid length/literal",
+  "invalid distance",
+  "stream finished",
+  "no stream handler",
+  ,
+  "no callback",
+  "invalid UTF-8 data",
+  "extra field too long",
+  "date not in range 1980-2099",
+  "filename too long",
+  "stream finishing",
+  "invalid zip data"
+  // determined by unknown compression method
+];
+var err = function(ind, msg, nt) {
+  var e = new Error(msg || ec[ind]);
+  e.code = ind;
+  if (Error.captureStackTrace)
+    Error.captureStackTrace(e, err);
+  if (!nt)
+    throw e;
+  return e;
+};
+var wbits = function(d, p, v) {
+  v <<= p & 7;
+  var o = p / 8 | 0;
+  d[o] |= v;
+  d[o + 1] |= v >> 8;
+};
+var wbits16 = function(d, p, v) {
+  v <<= p & 7;
+  var o = p / 8 | 0;
+  d[o] |= v;
+  d[o + 1] |= v >> 8;
+  d[o + 2] |= v >> 16;
+};
+var hTree = function(d, mb) {
+  var t = [];
+  for (var i2 = 0; i2 < d.length; ++i2) {
+    if (d[i2])
+      t.push({ s: i2, f: d[i2] });
+  }
+  var s = t.length;
+  var t2 = t.slice();
+  if (!s)
+    return { t: et, l: 0 };
+  if (s == 1) {
+    var v = new u8(t[0].s + 1);
+    v[t[0].s] = 1;
+    return { t: v, l: 1 };
+  }
+  t.sort(function(a, b) {
+    return a.f - b.f;
+  });
+  t.push({ s: -1, f: 25001 });
+  var l = t[0], r = t[1], i0 = 0, i1 = 1, i22 = 2;
+  t[0] = { s: -1, f: l.f + r.f, l, r };
+  while (i1 != s - 1) {
+    l = t[t[i0].f < t[i22].f ? i0++ : i22++];
+    r = t[i0 != i1 && t[i0].f < t[i22].f ? i0++ : i22++];
+    t[i1++] = { s: -1, f: l.f + r.f, l, r };
+  }
+  var maxSym = t2[0].s;
+  for (var i2 = 1; i2 < s; ++i2) {
+    if (t2[i2].s > maxSym)
+      maxSym = t2[i2].s;
+  }
+  var tr = new u16(maxSym + 1);
+  var mbt = ln(t[i1 - 1], tr, 0);
+  if (mbt > mb) {
+    var i2 = 0, dt = 0;
+    var lft = mbt - mb, cst = 1 << lft;
+    t2.sort(function(a, b) {
+      return tr[b.s] - tr[a.s] || a.f - b.f;
+    });
+    for (; i2 < s; ++i2) {
+      var i2_1 = t2[i2].s;
+      if (tr[i2_1] > mb) {
+        dt += cst - (1 << mbt - tr[i2_1]);
+        tr[i2_1] = mb;
+      } else
+        break;
+    }
+    dt >>= lft;
+    while (dt > 0) {
+      var i2_2 = t2[i2].s;
+      if (tr[i2_2] < mb)
+        dt -= 1 << mb - tr[i2_2]++ - 1;
+      else
+        ++i2;
+    }
+    for (; i2 >= 0 && dt; --i2) {
+      var i2_3 = t2[i2].s;
+      if (tr[i2_3] == mb) {
+        --tr[i2_3];
+        ++dt;
+      }
+    }
+    mbt = mb;
+  }
+  return { t: new u8(tr), l: mbt };
+};
+var ln = function(n, l, d) {
+  return n.s == -1 ? Math.max(ln(n.l, l, d + 1), ln(n.r, l, d + 1)) : l[n.s] = d;
+};
+var lc = function(c) {
+  var s = c.length;
+  while (s && !c[--s])
+    ;
+  var cl = new u16(++s);
+  var cli = 0, cln = c[0], cls = 1;
+  var w = function(v) {
+    cl[cli++] = v;
+  };
+  for (var i2 = 1; i2 <= s; ++i2) {
+    if (c[i2] == cln && i2 != s)
+      ++cls;
+    else {
+      if (!cln && cls > 2) {
+        for (; cls > 138; cls -= 138)
+          w(32754);
+        if (cls > 2) {
+          w(cls > 10 ? cls - 11 << 5 | 28690 : cls - 3 << 5 | 12305);
+          cls = 0;
+        }
+      } else if (cls > 3) {
+        w(cln), --cls;
+        for (; cls > 6; cls -= 6)
+          w(8304);
+        if (cls > 2)
+          w(cls - 3 << 5 | 8208), cls = 0;
+      }
+      while (cls--)
+        w(cln);
+      cls = 1;
+      cln = c[i2];
+    }
+  }
+  return { c: cl.subarray(0, cli), n: s };
+};
+var clen = function(cf, cl) {
+  var l = 0;
+  for (var i2 = 0; i2 < cl.length; ++i2)
+    l += cf[i2] * cl[i2];
+  return l;
+};
+var wfblk = function(out, pos, dat) {
+  var s = dat.length;
+  var o = shft(pos + 2);
+  out[o] = s & 255;
+  out[o + 1] = s >> 8;
+  out[o + 2] = out[o] ^ 255;
+  out[o + 3] = out[o + 1] ^ 255;
+  for (var i2 = 0; i2 < s; ++i2)
+    out[o + i2 + 4] = dat[i2];
+  return (o + 4 + s) * 8;
+};
+var wblk = function(dat, out, final, syms, lf, df, eb, li, bs, bl, p) {
+  wbits(out, p++, final);
+  ++lf[256];
+  var _a2 = hTree(lf, 15), dlt = _a2.t, mlb = _a2.l;
+  var _b2 = hTree(df, 15), ddt = _b2.t, mdb = _b2.l;
+  var _c = lc(dlt), lclt = _c.c, nlc = _c.n;
+  var _d = lc(ddt), lcdt = _d.c, ndc = _d.n;
+  var lcfreq = new u16(19);
+  for (var i2 = 0; i2 < lclt.length; ++i2)
+    ++lcfreq[lclt[i2] & 31];
+  for (var i2 = 0; i2 < lcdt.length; ++i2)
+    ++lcfreq[lcdt[i2] & 31];
+  var _e = hTree(lcfreq, 7), lct = _e.t, mlcb = _e.l;
+  var nlcc = 19;
+  for (; nlcc > 4 && !lct[clim[nlcc - 1]]; --nlcc)
+    ;
+  var flen = bl + 5 << 3;
+  var ftlen = clen(lf, flt) + clen(df, fdt) + eb;
+  var dtlen = clen(lf, dlt) + clen(df, ddt) + eb + 14 + 3 * nlcc + clen(lcfreq, lct) + 2 * lcfreq[16] + 3 * lcfreq[17] + 7 * lcfreq[18];
+  if (bs >= 0 && flen <= ftlen && flen <= dtlen)
+    return wfblk(out, p, dat.subarray(bs, bs + bl));
+  var lm, ll, dm, dl;
+  wbits(out, p, 1 + (dtlen < ftlen)), p += 2;
+  if (dtlen < ftlen) {
+    lm = hMap(dlt, mlb, 0), ll = dlt, dm = hMap(ddt, mdb, 0), dl = ddt;
+    var llm = hMap(lct, mlcb, 0);
+    wbits(out, p, nlc - 257);
+    wbits(out, p + 5, ndc - 1);
+    wbits(out, p + 10, nlcc - 4);
+    p += 14;
+    for (var i2 = 0; i2 < nlcc; ++i2)
+      wbits(out, p + 3 * i2, lct[clim[i2]]);
+    p += 3 * nlcc;
+    var lcts = [lclt, lcdt];
+    for (var it = 0; it < 2; ++it) {
+      var clct = lcts[it];
+      for (var i2 = 0; i2 < clct.length; ++i2) {
+        var len = clct[i2] & 31;
+        wbits(out, p, llm[len]), p += lct[len];
+        if (len > 15)
+          wbits(out, p, clct[i2] >> 5 & 127), p += clct[i2] >> 12;
+      }
+    }
+  } else {
+    lm = flm, ll = flt, dm = fdm, dl = fdt;
+  }
+  for (var i2 = 0; i2 < li; ++i2) {
+    var sym = syms[i2];
+    if (sym > 255) {
+      var len = sym >> 18 & 31;
+      wbits16(out, p, lm[len + 257]), p += ll[len + 257];
+      if (len > 7)
+        wbits(out, p, sym >> 23 & 31), p += fleb[len];
+      var dst = sym & 31;
+      wbits16(out, p, dm[dst]), p += dl[dst];
+      if (dst > 3)
+        wbits16(out, p, sym >> 5 & 8191), p += fdeb[dst];
+    } else {
+      wbits16(out, p, lm[sym]), p += ll[sym];
+    }
+  }
+  wbits16(out, p, lm[256]);
+  return p + ll[256];
+};
+var deo = /* @__PURE__ */ new i32([65540, 131080, 131088, 131104, 262176, 1048704, 1048832, 2114560, 2117632]);
+var et = /* @__PURE__ */ new u8(0);
+var dflt = function(dat, lvl, plvl, pre, post, st) {
+  var s = st.z || dat.length;
+  var o = new u8(pre + s + 5 * (1 + Math.ceil(s / 7e3)) + post);
+  var w = o.subarray(pre, o.length - post);
+  var lst = st.l;
+  var pos = (st.r || 0) & 7;
+  if (lvl) {
+    if (pos)
+      w[0] = st.r >> 3;
+    var opt = deo[lvl - 1];
+    var n = opt >> 13, c = opt & 8191;
+    var msk_1 = (1 << plvl) - 1;
+    var prev = st.p || new u16(32768), head = st.h || new u16(msk_1 + 1);
+    var bs1_1 = Math.ceil(plvl / 3), bs2_1 = 2 * bs1_1;
+    var hsh = function(i3) {
+      return (dat[i3] ^ dat[i3 + 1] << bs1_1 ^ dat[i3 + 2] << bs2_1) & msk_1;
+    };
+    var syms = new i32(25e3);
+    var lf = new u16(288), df = new u16(32);
+    var lc_1 = 0, eb = 0, i2 = st.i || 0, li = 0, wi = st.w || 0, bs = 0;
+    for (; i2 + 2 < s; ++i2) {
+      var hv = hsh(i2);
+      var imod = i2 & 32767, pimod = head[hv];
+      prev[imod] = pimod;
+      head[hv] = imod;
+      if (wi <= i2) {
+        var rem = s - i2;
+        if ((lc_1 > 7e3 || li > 24576) && (rem > 423 || !lst)) {
+          pos = wblk(dat, w, 0, syms, lf, df, eb, li, bs, i2 - bs, pos);
+          li = lc_1 = eb = 0, bs = i2;
+          for (var j = 0; j < 286; ++j)
+            lf[j] = 0;
+          for (var j = 0; j < 30; ++j)
+            df[j] = 0;
+        }
+        var l = 2, d = 0, ch_1 = c, dif = imod - pimod & 32767;
+        if (rem > 2 && hv == hsh(i2 - dif)) {
+          var maxn = Math.min(n, rem) - 1;
+          var maxd = Math.min(32767, i2);
+          var ml = Math.min(258, rem);
+          while (dif <= maxd && --ch_1 && imod != pimod) {
+            if (dat[i2 + l] == dat[i2 + l - dif]) {
+              var nl = 0;
+              for (; nl < ml && dat[i2 + nl] == dat[i2 + nl - dif]; ++nl)
+                ;
+              if (nl > l) {
+                l = nl, d = dif;
+                if (nl > maxn)
+                  break;
+                var mmd = Math.min(dif, nl - 2);
+                var md = 0;
+                for (var j = 0; j < mmd; ++j) {
+                  var ti = i2 - dif + j & 32767;
+                  var pti = prev[ti];
+                  var cd = ti - pti & 32767;
+                  if (cd > md)
+                    md = cd, pimod = ti;
+                }
+              }
+            }
+            imod = pimod, pimod = prev[imod];
+            dif += imod - pimod & 32767;
+          }
+        }
+        if (d) {
+          syms[li++] = 268435456 | revfl[l] << 18 | revfd[d];
+          var lin = revfl[l] & 31, din = revfd[d] & 31;
+          eb += fleb[lin] + fdeb[din];
+          ++lf[257 + lin];
+          ++df[din];
+          wi = i2 + l;
+          ++lc_1;
+        } else {
+          syms[li++] = dat[i2];
+          ++lf[dat[i2]];
+        }
+      }
+    }
+    for (i2 = Math.max(i2, wi); i2 < s; ++i2) {
+      syms[li++] = dat[i2];
+      ++lf[dat[i2]];
+    }
+    pos = wblk(dat, w, lst, syms, lf, df, eb, li, bs, i2 - bs, pos);
+    if (!lst) {
+      st.r = pos & 7 | w[pos / 8 | 0] << 3;
+      pos -= 7;
+      st.h = head, st.p = prev, st.i = i2, st.w = wi;
+    }
+  } else {
+    for (var i2 = st.w || 0; i2 < s + lst; i2 += 65535) {
+      var e = i2 + 65535;
+      if (e >= s) {
+        w[pos / 8 | 0] = lst;
+        e = s;
+      }
+      pos = wfblk(w, pos + 1, dat.subarray(i2, e));
+    }
+    st.i = s;
+  }
+  return slc(o, 0, pre + shft(pos) + post);
+};
+var crct = /* @__PURE__ */ (function() {
+  var t = new Int32Array(256);
+  for (var i2 = 0; i2 < 256; ++i2) {
+    var c = i2, k = 9;
+    while (--k)
+      c = (c & 1 && -306674912) ^ c >>> 1;
+    t[i2] = c;
+  }
+  return t;
+})();
+var crc = function() {
+  var c = -1;
+  return {
+    p: function(d) {
+      var cr = c;
+      for (var i2 = 0; i2 < d.length; ++i2)
+        cr = crct[cr & 255 ^ d[i2]] ^ cr >>> 8;
+      c = cr;
+    },
+    d: function() {
+      return ~c;
+    }
+  };
+};
+var dopt = function(dat, opt, pre, post, st) {
+  if (!st) {
+    st = { l: 1 };
+    if (opt.dictionary) {
+      var dict = opt.dictionary.subarray(-32768);
+      var newDat = new u8(dict.length + dat.length);
+      newDat.set(dict);
+      newDat.set(dat, dict.length);
+      dat = newDat;
+      st.w = dict.length;
+    }
+  }
+  return dflt(dat, opt.level == null ? 6 : opt.level, opt.mem == null ? st.l ? Math.ceil(Math.max(8, Math.min(13, Math.log(dat.length))) * 1.5) : 20 : 12 + opt.mem, pre, post, st);
+};
+var mrg = function(a, b) {
+  var o = {};
+  for (var k in a)
+    o[k] = a[k];
+  for (var k in b)
+    o[k] = b[k];
+  return o;
+};
+var wbytes = function(d, b, v) {
+  for (; v; ++b)
+    d[b] = v, v >>>= 8;
+};
+function deflateSync(data, opts) {
+  return dopt(data, opts || {}, 0, 0);
+}
+var fltn = function(d, p, t, o) {
+  for (var k in d) {
+    var val = d[k], n = p + k, op = o;
+    if (Array.isArray(val))
+      op = mrg(o, val[1]), val = val[0];
+    if (val instanceof u8)
+      t[n] = [val, op];
+    else {
+      t[n += "/"] = [new u8(0), op];
+      fltn(val, n, t, o);
+    }
+  }
+};
+var te = typeof TextEncoder != "undefined" && /* @__PURE__ */ new TextEncoder();
+var td = typeof TextDecoder != "undefined" && /* @__PURE__ */ new TextDecoder();
+var tds = 0;
+try {
+  td.decode(et, { stream: true });
+  tds = 1;
+} catch (e) {
+}
+function strToU8(str, latin1) {
+  if (latin1) {
+    var ar_1 = new u8(str.length);
+    for (var i2 = 0; i2 < str.length; ++i2)
+      ar_1[i2] = str.charCodeAt(i2);
+    return ar_1;
+  }
+  if (te)
+    return te.encode(str);
+  var l = str.length;
+  var ar = new u8(str.length + (str.length >> 1));
+  var ai = 0;
+  var w = function(v) {
+    ar[ai++] = v;
+  };
+  for (var i2 = 0; i2 < l; ++i2) {
+    if (ai + 5 > ar.length) {
+      var n = new u8(ai + 8 + (l - i2 << 1));
+      n.set(ar);
+      ar = n;
+    }
+    var c = str.charCodeAt(i2);
+    if (c < 128 || latin1)
+      w(c);
+    else if (c < 2048)
+      w(192 | c >> 6), w(128 | c & 63);
+    else if (c > 55295 && c < 57344)
+      c = 65536 + (c & 1023 << 10) | str.charCodeAt(++i2) & 1023, w(240 | c >> 18), w(128 | c >> 12 & 63), w(128 | c >> 6 & 63), w(128 | c & 63);
+    else
+      w(224 | c >> 12), w(128 | c >> 6 & 63), w(128 | c & 63);
+  }
+  return slc(ar, 0, ai);
+}
+var exfl = function(ex) {
+  var le = 0;
+  if (ex) {
+    for (var k in ex) {
+      var l = ex[k].length;
+      if (l > 65535)
+        err(9);
+      le += l + 4;
+    }
+  }
+  return le;
+};
+var wzh = function(d, b, f, fn, u, c, ce, co) {
+  var fl2 = fn.length, ex = f.extra, col = co && co.length;
+  var exl = exfl(ex);
+  wbytes(d, b, ce != null ? 33639248 : 67324752), b += 4;
+  if (ce != null)
+    d[b++] = 20, d[b++] = f.os;
+  d[b] = 20, b += 2;
+  d[b++] = f.flag << 1 | (c < 0 && 8), d[b++] = u && 8;
+  d[b++] = f.compression & 255, d[b++] = f.compression >> 8;
+  var dt = new Date(f.mtime == null ? Date.now() : f.mtime), y = dt.getFullYear() - 1980;
+  if (y < 0 || y > 119)
+    err(10);
+  wbytes(d, b, y << 25 | dt.getMonth() + 1 << 21 | dt.getDate() << 16 | dt.getHours() << 11 | dt.getMinutes() << 5 | dt.getSeconds() >> 1), b += 4;
+  if (c != -1) {
+    wbytes(d, b, f.crc);
+    wbytes(d, b + 4, c < 0 ? -c - 2 : c);
+    wbytes(d, b + 8, f.size);
+  }
+  wbytes(d, b + 12, fl2);
+  wbytes(d, b + 14, exl), b += 16;
+  if (ce != null) {
+    wbytes(d, b, col);
+    wbytes(d, b + 6, f.attrs);
+    wbytes(d, b + 10, ce), b += 14;
+  }
+  d.set(fn, b);
+  b += fl2;
+  if (exl) {
+    for (var k in ex) {
+      var exf = ex[k], l = exf.length;
+      wbytes(d, b, +k);
+      wbytes(d, b + 2, l);
+      d.set(exf, b + 4), b += 4 + l;
+    }
+  }
+  if (col)
+    d.set(co, b), b += col;
+  return b;
+};
+var wzf = function(o, b, c, d, e) {
+  wbytes(o, b, 101010256);
+  wbytes(o, b + 8, c);
+  wbytes(o, b + 10, c);
+  wbytes(o, b + 12, d);
+  wbytes(o, b + 16, e);
+};
+function zipSync(data, opts) {
+  if (!opts)
+    opts = {};
+  var r = {};
+  var files = [];
+  fltn(data, "", r, opts);
+  var o = 0;
+  var tot = 0;
+  for (var fn in r) {
+    var _a2 = r[fn], file = _a2[0], p = _a2[1];
+    var compression = p.level == 0 ? 0 : 8;
+    var f = strToU8(fn), s = f.length;
+    var com = p.comment, m = com && strToU8(com), ms = m && m.length;
+    var exl = exfl(p.extra);
+    if (s > 65535)
+      err(11);
+    var d = compression ? deflateSync(file, p) : file, l = d.length;
+    var c = crc();
+    c.p(file);
+    files.push(mrg(p, {
+      size: file.length,
+      crc: c.d(),
+      c: d,
+      f,
+      m,
+      u: s != fn.length || m && com.length != ms,
+      o,
+      compression
+    }));
+    o += 30 + s + exl + l;
+    tot += 76 + 2 * (s + exl) + (ms || 0) + l;
+  }
+  var out = new u8(tot + 22), oe = o, cdl = tot - o;
+  for (var i2 = 0; i2 < files.length; ++i2) {
+    var f = files[i2];
+    wzh(out, f.o, f, f.f, f.u, f.c.length);
+    var badd = 30 + f.f.length + exfl(f.extra);
+    out.set(f.c, f.o + badd);
+    wzh(out, o, f, f.f, f.u, f.c.length, f.o, f.m), o += 16 + badd + (f.m ? f.m.length : 0);
+  }
+  wzf(out, o, files.length, cdl, oe);
+  return out;
+}
 
 // local-tex/compile.mjs
 var import_node_child_process = require("node:child_process");
@@ -1437,15 +2177,16 @@ var import_node_path = __toESM(require("node:path"), 1);
 var import_promises2 = require("node:stream/promises");
 var import_yauzl = __toESM(require_yauzl(), 1);
 var windows = process.platform === "win32";
-var engines = { pdflatex: "-pdf", xelatex: "-pdfxe" };
+var engines = { pdflatex: "-pdf", xelatex: "-pdfxe", latex: "-pdfdvi", lualatex: "-pdflua" };
 var maximumExtractedSize = 512 * 1024 * 1024;
 var maximumPdfSize = 256 * 1024 * 1024;
 var CompileError = class extends Error {
-  constructor(message, { status = 422, log, choices } = {}) {
+  constructor(message, { status = 422, log, choices, compileStatus = "failure" } = {}) {
     super(message);
     this.status = status;
     this.log = log;
     this.choices = choices;
+    this.compileStatus = compileStatus;
   }
 };
 async function extractProject(archive, folder) {
@@ -1498,8 +2239,11 @@ async function selectMain(folder, names, requested) {
   }
   if (/[%!'"]/.test(file)) throw new CompileError("\u4E3B\u6587\u4EF6\u8DEF\u5F84\u4E0D\u80FD\u5305\u542B %\u3001! \u6216\u5F15\u53F7\u3002");
   const header = await readHeader(import_node_path.default.join(folder, file));
-  const program = /^\s*%\s*!\s*TeX\s+(?:program|TS-program)\s*=\s*(pdflatex|xelatex|lualatex)\b/im.exec(header)?.[1];
-  return { file, engine: program?.toLowerCase() ?? "pdflatex" };
+  const program = /^\s*%\s*!\s*TeX\s+(?:program|TS-program)\s*=\s*(pdf(?:latex)|xelatex|lualatex|latex)\b/im.exec(header)?.[1];
+  const needsXeTeX = /\\(?:usepackage|RequirePackage)(?:\[[^\]]*\])?\s*\{[^}]*\b(?:fontspec|xeCJK|unicode-math)\b/.test(
+    header.replace(/(?<!\\)%[^\r\n]*/g, "")
+  );
+  return { file, engine: program?.toLowerCase() ?? (needsXeTeX ? "xelatex" : "pdflatex") };
 }
 async function readHeader(file) {
   const handle = await (0, import_promises.open)(file, "r");
@@ -1511,24 +2255,54 @@ async function readHeader(file) {
     await handle.close();
   }
 }
-async function findLatexmk() {
+async function executable(directories, name) {
+  for (const directory of directories) {
+    const file = import_node_path.default.join(directory, name + (windows ? ".exe" : ""));
+    try {
+      await (0, import_promises.access)(file, import_node_fs.constants.X_OK);
+      return file;
+    } catch {
+    }
+  }
+}
+async function findTeX() {
   const env = { ...process.env };
   const key = Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-  const directories = (env[key] ?? "").split(import_node_path.default.delimiter).map((dir) => dir.replace(/^"|"$/g, "")).filter((dir) => import_node_path.default.isAbsolute(dir));
-  for (const dir of directories) {
-    const binary = import_node_path.default.join(dir, windows ? "latexmk.exe" : "latexmk");
-    try {
-      await (0, import_promises.access)(binary, import_node_fs.constants.X_OK);
-    } catch {
-      continue;
+  const directories = (env[key] ?? "").split(import_node_path.default.delimiter).map((dir2) => dir2.replace(/^"|"$/g, "")).filter((dir2) => import_node_path.default.isAbsolute(dir2));
+  let binary = await executable(directories, "latexmk");
+  if (!binary) {
+    if (windows) {
+      const drive = (process.env.SystemDrive || "C:") + "\\";
+      for (const root of [import_node_path.default.join(drive, "texlive"), import_node_path.default.join(import_node_os.default.homedir(), "texlive")]) {
+        const versions = (await (0, import_promises.readdir)(root).catch(() => [])).filter((name) => /^\d{4}$/.test(name)).sort().reverse();
+        for (const version of versions) {
+          for (const platform of ["windows", "win32"]) directories.push(import_node_path.default.join(root, version, "bin", platform));
+        }
+      }
+      for (const root of [
+        process.env.ProgramFiles,
+        process.env["ProgramFiles(x86)"],
+        process.env.LOCALAPPDATA && import_node_path.default.join(process.env.LOCALAPPDATA, "Programs")
+      ].filter(Boolean)) {
+        directories.push(import_node_path.default.join(root, "MiKTeX", "miktex", "bin", "x64"), import_node_path.default.join(root, "MiKTeX", "miktex", "bin"));
+      }
+    } else {
+      directories.push("/Library/TeX/texbin", "/usr/local/bin", "/usr/bin");
     }
-    env[key] = [dir, ...directories.filter((entry) => entry !== dir)].join(import_node_path.default.delimiter);
-    return { binary, env };
+    binary = await executable(directories, "latexmk");
   }
-  throw new CompileError("\u6CA1\u6709\u627E\u5230 latexmk\u3002\u8BF7\u5C06 TeX Live \u6216 MiKTeX \u7684 bin \u76EE\u5F55\u52A0\u5165 PATH \u540E\u91CD\u65B0\u542F\u52A8\u672C\u5730\u52A9\u624B\u3002");
+  if (!binary) throw new CompileError("\u6CA1\u6709\u627E\u5230\u672C\u673A latexmk\u3002\u8BF7\u68C0\u67E5 TeX \u5B89\u88C5\uFF0C\u6216\u5C06\u5176 bin \u76EE\u5F55\u52A0\u5165 PATH\u3002");
+  const dir = import_node_path.default.dirname(binary);
+  const search = [dir, ...directories.filter((entry) => entry !== dir)];
+  env[key] = search.join(import_node_path.default.delimiter);
+  for (const key2 of Object.keys(env)) {
+    if (/^SYNCTEX_(?:VIEWER|EDITOR)$/i.test(key2)) delete env[key2];
+  }
+  return { binary, sync: await executable(search, "synctex"), env, directory: dir };
 }
-function runLatexmk(binary, args, cwd, env) {
+function runLatexmk(binary, args, cwd, env, signal) {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const child = (0, import_node_child_process.spawn)(binary, args, {
       cwd,
       env,
@@ -1544,8 +2318,8 @@ function runLatexmk(binary, args, cwd, env) {
     });
     capture(child.stdout);
     capture(child.stderr);
-    const deadline = setTimeout(() => {
-      timedOut = true;
+    function stop() {
+      if (!child.pid || child.exitCode !== null || child.signalCode || killing) return;
       if (windows) {
         killing = new Promise((done) => (0, import_node_child_process.execFile)(
           import_node_path.default.join(process.env.SystemRoot || "C:\\Windows", "System32", "taskkill.exe"),
@@ -1563,76 +2337,231 @@ function runLatexmk(binary, args, cwd, env) {
           child.kill();
         }
       }
+    }
+    const deadline = setTimeout(() => {
+      timedOut = true;
+      stop();
     }, 8 * 60 * 1e3);
-    child.once("error", (error) => {
+    signal?.addEventListener("abort", stop, { once: true });
+    function finish() {
       clearTimeout(deadline);
+      signal?.removeEventListener("abort", stop);
+    }
+    child.once("error", (error) => {
+      finish();
       reject(new CompileError("\u65E0\u6CD5\u542F\u52A8 latexmk\u3002", { log: error.message }));
     });
     child.once("close", async (code) => {
-      clearTimeout(deadline);
+      finish();
       await killing;
-      if (timedOut) reject(new CompileError("\u672C\u5730\u7F16\u8BD1\u8D85\u8FC7 8 \u5206\u949F\uFF0C\u5DF2\u505C\u6B62\u3002", { log }));
-      else if (code !== 0) reject(new CompileError("\u672C\u5730 TeX \u7F16\u8BD1\u5931\u8D25\uFF0C\u8BF7\u67E5\u770B\u65E5\u5FD7\u3002", { log }));
-      else resolve(log);
+      if (signal?.aborted) reject(new CompileError("\u5DF2\u505C\u6B62\u672C\u5730\u7F16\u8BD1\u3002", { compileStatus: "terminated" }));
+      else if (timedOut) reject(new CompileError("\u672C\u5730\u7F16\u8BD1\u8D85\u8FC7 8 \u5206\u949F\uFF0C\u5DF2\u505C\u6B62\u3002", { log, compileStatus: "timedout" }));
+      else resolve({ code, log });
     });
   });
 }
-async function compileProject(archive, { main, engine }) {
-  if (engine !== "auto" && !Object.hasOwn(engines, engine)) throw new CompileError("\u672A\u77E5\u7684\u7F16\u8BD1\u5668\u3002", { status: 400 });
-  const { binary, env } = await findLatexmk();
+async function removeBuild(workspace) {
+  if (import_node_path.default.dirname(workspace) === import_node_path.default.resolve(import_node_os.default.tmpdir()) && import_node_path.default.basename(workspace).startsWith("overleaf-local-tex-")) {
+    await (0, import_promises.rm)(workspace, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });
+  }
+}
+async function buildFiles(output) {
+  const outputFiles = /* @__PURE__ */ new Map();
+  for (const entry of await (0, import_promises.readdir)(output, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile()) continue;
+    const file = import_node_path.default.join(entry.parentPath, entry.name);
+    const name = import_node_path.default.relative(output, file).split(import_node_path.default.sep).join("/");
+    const { size } = await (0, import_promises.stat)(file);
+    outputFiles.set(name, { file, size, type: name.endsWith(".synctex.gz") ? "synctex.gz" : import_node_path.default.extname(name).slice(1) });
+  }
+  return outputFiles;
+}
+async function readPdf(file) {
+  const handle = await (0, import_promises.open)(file, "r").catch(() => null);
+  if (!handle) return null;
+  try {
+    const { size } = await handle.stat();
+    if (size < 5 || size > maximumPdfSize) throw new CompileError("\u751F\u6210\u7684 PDF \u4E3A\u7A7A\u6216\u8D85\u8FC7 256 MB\u3002");
+    const pdf = await handle.readFile();
+    if (pdf.subarray(0, 5).toString("ascii") !== "%PDF-") throw new CompileError("\u672C\u5730 TeX \u7684\u8F93\u51FA\u4E0D\u662F\u6709\u6548\u7684 PDF\u3002");
+    return pdf;
+  } finally {
+    await handle.close();
+  }
+}
+async function compileProject(archive, { main, engine, draft = false, stopOnFirstError = true, keepBuild = false, signal }) {
+  if (engine !== "auto" && !Object.hasOwn(engines, engine)) {
+    throw new CompileError("\u672A\u77E5\u7684\u7F16\u8BD1\u5668\u3002", { status: 400 });
+  }
+  const { binary, sync, env } = await findTeX();
   const temp = import_node_path.default.resolve(import_node_os.default.tmpdir());
   const workspace = await (0, import_promises.mkdtemp)(import_node_path.default.join(temp, "overleaf-local-tex-"));
+  let retained = false;
   try {
     const source = import_node_path.default.join(workspace, "source");
     await (0, import_promises.mkdir)(source);
     const names = await extractProject(archive, source);
     const selection = await selectMain(source, names, main);
     engine = engine === "auto" ? selection.engine : engine;
-    if (!Object.hasOwn(engines, engine)) {
-      throw new CompileError("\u9879\u76EE\u6307\u5B9A\u4E86 LuaLaTeX\u3002\u672C\u5730\u52A9\u624B\u652F\u6301 pdfLaTeX \u548C XeLaTeX\u3002");
-    }
-    const output = await (0, import_promises.mkdtemp)(import_node_path.default.join(source, "ols-output-"));
+    const cwd = keepBuild ? import_node_path.default.dirname(import_node_path.default.join(source, selection.file)) : source;
+    const output = await (0, import_promises.mkdtemp)(import_node_path.default.join(cwd, "ols-output-"));
     const args = [
       "-norc",
       engines[engine],
       "-cd-",
       "-bibfudge-",
       "-interaction=nonstopmode",
-      "-halt-on-error",
       "-file-line-error",
+      stopOnFirstError ? "-halt-on-error" : "-f",
       "-latexoption=-no-shell-escape",
+      "-synctex=1",
       "-jobname=output",
       "-outdir=" + import_node_path.default.basename(output)
     ];
-    const log = await runLatexmk(binary, [...args, "./" + selection.file], source, {
+    if (engine === "latex") args.push("-e", "$dvipdf = q/dvipdfmx %O -o %D %S/;");
+    if (engine === "lualatex") args.push("-latexoption=--safer", "-latexoption=--nosocket");
+    let entry = "./" + import_node_path.default.relative(cwd, import_node_path.default.join(source, selection.file)).split(import_node_path.default.sep).join("/");
+    if (draft) {
+      const wrapper = import_node_path.default.join(output, "ols-draft.tex");
+      await (0, import_promises.writeFile)(wrapper, '\\PassOptionsToPackage{draft}{graphicx}\\PassOptionsToPackage{draft}{graphics}\n\\input{"' + entry + '"}\n');
+      entry = "./" + import_node_path.default.relative(cwd, wrapper).split(import_node_path.default.sep).join("/");
+    }
+    const { code, log } = await runLatexmk(binary, [...args, entry], cwd, {
       ...env,
       openin_any: "p",
       openout_any: "p",
       shell_escape: "f",
       NoDefaultCurrentDirectoryInExePath: "1"
-    });
+    }, signal);
     const pdfPath = import_node_path.default.join(output, "output.pdf");
-    const pdfFile = await (0, import_promises.open)(pdfPath, "r").catch(() => null);
-    if (!pdfFile) throw new CompileError("\u672C\u5730 TeX \u6CA1\u6709\u751F\u6210 PDF\u3002", { log });
-    try {
-      const { size } = await pdfFile.stat();
-      if (size < 5 || size > maximumPdfSize) throw new CompileError("\u751F\u6210\u7684 PDF \u4E3A\u7A7A\u6216\u8D85\u8FC7 256 MB\u3002");
-      const pdf = await pdfFile.readFile();
-      if (pdf.subarray(0, 5).toString("ascii") !== "%PDF-") throw new CompileError("\u672C\u5730 TeX \u7684\u8F93\u51FA\u4E0D\u662F\u6709\u6548\u7684 PDF\u3002", { log });
-      return { pdf, main: selection.file, engine };
-    } finally {
-      await pdfFile.close();
+    const pdf = code === 0 || !stopOnFirstError ? await readPdf(pdfPath) : null;
+    if (keepBuild) {
+      const files = await buildFiles(output);
+      files.delete("ols-draft.tex");
+      if (!pdf) files.delete("output.pdf");
+      if (!files.has("output.log")) {
+        const file = import_node_path.default.join(output, "output.log");
+        const text = "! \u672C\u5730 TeX \u7F16\u8BD1\u5931\u8D25\u3002\n" + log;
+        await (0, import_promises.writeFile)(file, text);
+        files.set("output.log", { file, type: "log", size: Buffer.byteLength(text) });
+      } else if (!pdf && engine === "lualatex") {
+        const { file } = files.get("output.log");
+        await (0, import_promises.appendFile)(file, "\n! \u672C\u5730 LuaLaTeX \u4EE5\u53D7\u9650\u6A21\u5F0F\u8FD0\u884C\u3002\u9700\u8981\u5B8C\u6574 Lua \u529F\u80FD\u7684\u9879\u76EE\u53EF\u5207\u56DE\u4E91\u7AEF\u7F16\u8BD1\u3002\n");
+        files.get("output.log").size = (await (0, import_promises.stat)(file)).size;
+      }
+      const status = pdf ? "success" : stopOnFirstError && code !== 0 ? "stopped-on-first-error" : "failure";
+      retained = true;
+      return { status, files, main: selection.file, engine, workspace, source, cwd, names: new Set(names), pdfPath, sync, env };
     }
+    if (!pdf) throw new CompileError(code === 0 ? "\u672C\u5730 TeX \u6CA1\u6709\u751F\u6210 PDF\u3002" : "\u672C\u5730 TeX \u7F16\u8BD1\u5931\u8D25\uFF0C\u8BF7\u67E5\u770B\u65E5\u5FD7\u3002", { log });
+    return { pdf, main: selection.file, engine };
   } finally {
-    if (import_node_path.default.dirname(workspace) === temp && import_node_path.default.basename(workspace).startsWith("overleaf-local-tex-")) {
-      await (0, import_promises.rm)(workspace, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });
+    if (!retained) await removeBuild(workspace);
+  }
+}
+
+// local-tex/synctex.mjs
+var import_node_child_process2 = require("node:child_process");
+var import_node_path2 = __toESM(require("node:path"), 1);
+var import_node_util = require("node:util");
+var exec = (0, import_node_util.promisify)(import_node_child_process2.execFile);
+var fields = { Page: "page", h: "h", v: "v", W: "width", H: "height", Line: "line", Column: "column" };
+var slash = (file) => file.replaceAll("\\", "/");
+function parse(output) {
+  const records = [];
+  let record;
+  for (const line of output.split(/\r?\n/)) {
+    const colon = line.indexOf(":");
+    if (colon < 0) continue;
+    const name = line.slice(0, colon);
+    const value = line.slice(colon + 1).trim();
+    if (name === "Output" || name === "SyncTeX result begin") {
+      if (record && Object.keys(record).length) records.push(record);
+      record = {};
+    } else if (record && name === "Input") {
+      record.file = value;
+    } else if (record && Object.hasOwn(fields, name) && Number.isFinite(Number(value))) {
+      if (name === "Page" && record.page !== void 0) {
+        records.push(record);
+        record = {};
+      }
+      record[fields[name]] = Number(value);
     }
   }
+  if (record && Object.keys(record).length) records.push(record);
+  return records;
+}
+function sourceName(build, value, relativeTo = build.source) {
+  if (!value) return null;
+  const relative = slash(import_node_path2.default.relative(build.source, import_node_path2.default.resolve(relativeTo, value)));
+  const candidate = import_node_path2.default.posix.normalize(relative);
+  if (build.names.has(candidate)) return candidate;
+  if (process.platform === "win32") {
+    const lower = candidate.toLowerCase();
+    return [...build.names].find((name) => name.toLowerCase() === lower) ?? null;
+  }
+  return null;
+}
+async function syncBuild(build, direction, params) {
+  const result = direction === "code" ? { pdf: [] } : { code: [] };
+  if (!build.sync || build.status !== "success") return result;
+  const pdf = slash(import_node_path2.default.relative(build.cwd, build.pdfPath));
+  const positive = (key) => /^\d{1,8}$/.test(params.get(key) ?? "") ? Number(params.get(key)) : null;
+  const numeric = (key) => /^-?\d{1,8}(?:\.\d{1,8})?$/.test(params.get(key) ?? "") ? Number(params.get(key)) : null;
+  let args;
+  if (direction === "code") {
+    const requested = params.get("file")?.replace(/^\/+/, "");
+    const name = sourceName(build, requested);
+    const line = positive("line"), column = positive("column");
+    if (!name || !line || column === null) return result;
+    const relative = slash(import_node_path2.default.relative(build.cwd, import_node_path2.default.join(build.source, name)));
+    const input = relative.startsWith("../") ? relative : "./" + relative;
+    args = ["view", "-i", line + ":" + column + ":" + input, "-o", pdf];
+  } else {
+    const page = positive("page"), h = numeric("h"), v = numeric("v");
+    if (!page || h === null || v === null) return result;
+    args = ["edit", "-o", page + ":" + h + ":" + v + ":" + pdf];
+  }
+  let records;
+  try {
+    const { stdout } = await exec(build.sync, args, {
+      cwd: build.cwd,
+      env: build.env,
+      windowsHide: true,
+      timeout: 5e3,
+      maxBuffer: 1024 * 1024
+    });
+    records = parse(stdout);
+  } catch {
+    return result;
+  }
+  if (direction === "code") {
+    const locations = /* @__PURE__ */ new Map();
+    for (const row of records) {
+      const { page, h, v, width, height } = row;
+      if (Number.isInteger(page) && [h, v, width, height].every(Number.isFinite)) {
+        locations.set([page, h, v, width, height].join(":"), { page, h, v, width, height });
+      }
+    }
+    result.pdf = [...locations.values()];
+  } else {
+    result.code = records.map((row) => ({
+      file: sourceName(build, row.file, build.cwd),
+      line: row.line,
+      column: row.column
+    })).filter((row) => row.file && Number.isInteger(row.line));
+  }
+  return result;
 }
 
 // src/local-tex-protocol.js
 var localTexOrigin = "http://127.0.0.1:8766";
 var maxProjectZip = 128 * 1024 * 1024;
+var localBridgeVersion = "2";
+var isLocalBuild = (id) => /^ols-[a-f\d-]{36}$/.test(id ?? "");
+function isOverleafOrigin(origin) {
+  return origin === "https://www.overleaf.com" || origin === "https://overleaf.com" || origin === "https://cn.overleaf.com";
+}
 
 // local-tex/server.mjs
 var { hostname, host, port } = new URL(localTexOrigin);
@@ -1778,7 +2707,8 @@ var assets = {
 })();
 `]
 };
-var compiling = false;
+var compiling;
+var nativeBuilds = /* @__PURE__ */ new Map();
 function sendJson(response, status, payload) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(payload));
@@ -1795,6 +2725,91 @@ async function readArchive(request) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks, size);
+}
+function authorized(request) {
+  const supplied = Buffer.from(request.headers["x-ols-token"] ?? "");
+  return supplied.length === tokenBytes.length && (0, import_node_crypto.timingSafeEqual)(supplied, tokenBytes);
+}
+async function compile(request, response, options2, id) {
+  if (request.headers["content-type"] !== "application/zip") {
+    throw new CompileError("\u8BF7\u9009\u62E9 Overleaf \u9879\u76EE ZIP\u3002", { status: 415 });
+  }
+  if (compiling) throw new CompileError("\u672C\u5730\u52A9\u624B\u6B63\u5728\u7F16\u8BD1\u53E6\u4E00\u4EFD\u9879\u76EE\u3002\u8BF7\u7A0D\u5019\u518D\u8BD5\u3002", { status: 409 });
+  const controller = new AbortController();
+  compiling = { id, controller };
+  function onClose() {
+    if (!response.writableFinished) controller.abort();
+  }
+  response.once("close", onClose);
+  try {
+    const archive = await readArchive(request);
+    return await compileProject(archive, { ...options2, signal: controller.signal });
+  } finally {
+    response.removeListener("close", onClose);
+    compiling = void 0;
+  }
+}
+async function compileAsset(response, build, name) {
+  if (name === "output.zip") {
+    const files = [...build.files].filter(([name2]) => !["output.fls", "output.fdb_latexmk", "output.pdf"].includes(name2));
+    if (files.reduce((size, [, file]) => size + file.size, 0) > 256 * 1024 * 1024) {
+      throw new CompileError("\u672C\u5730\u7F16\u8BD1\u8F93\u51FA\u8FC7\u5927\uFF0C\u8BF7\u4E0B\u8F7D\u5355\u4E2A\u8F93\u51FA\u6587\u4EF6\u3002", { status: 413 });
+    }
+    const data = /* @__PURE__ */ Object.create(null);
+    for (const [name2, { file }] of files) data[name2] = await (0, import_promises3.readFile)(file);
+    const archive = zipSync(data, { level: 1 });
+    response.writeHead(200, { "Content-Type": "application/zip", "Content-Length": archive.length });
+    response.end(archive);
+    return;
+  }
+  const entry = build.files.get(name);
+  if (!entry) return sendJson(response, 404, { error: "\u627E\u4E0D\u5230\u672C\u5730\u7F16\u8BD1\u8F93\u51FA\u3002" });
+  const type = entry.type === "pdf" ? "application/pdf" : "application/octet-stream";
+  response.writeHead(200, { "Content-Type": type, "Content-Length": entry.size });
+  await (0, import_promises4.pipeline)((0, import_node_fs2.createReadStream)(entry.file), response);
+}
+async function bridge(request, response, url) {
+  const origin = request.headers.origin;
+  if (request.headers["x-ols-client"] !== localBridgeVersion || origin && !isOverleafOrigin(origin) && !/^(?:chrome|moz)-extension:\/\/[^/]+$/.test(origin)) {
+    return sendJson(response, 403, { error: "\u8BF7\u901A\u8FC7 LaTeX Suite \u8FDE\u63A5\u672C\u5730\u52A9\u624B\u3002" });
+  }
+  if (request.method === "GET" && url.pathname === "/ide/status") {
+    const { directory, sync } = await findTeX();
+    if (!sync) throw new CompileError("\u672C\u673A TeX \u73AF\u5883\u7F3A\u5C11 synctex\uFF0C\u8BF7\u68C0\u67E5 TeX \u5B89\u88C5\u3002");
+    return sendJson(response, 200, { version: localBridgeVersion, directory, token });
+  }
+  if (!authorized(request)) return sendJson(response, 403, { error: "\u672C\u5730\u52A9\u624B\u5DF2\u91CD\u542F\uFF0C\u8BF7\u91CD\u8BD5\u3002" });
+  const id = url.searchParams.get("request");
+  if (request.method === "POST" && url.pathname === "/ide/stop") {
+    if (id && compiling?.id === id) compiling.controller.abort();
+    return sendJson(response, 200, {});
+  }
+  if (request.method === "POST" && url.pathname === "/ide/compile" && isLocalBuild(id)) {
+    const build = await compile(request, response, {
+      main: url.searchParams.get("main") ?? "",
+      engine: url.searchParams.get("engine") ?? "auto",
+      draft: url.searchParams.get("draft") === "1",
+      stopOnFirstError: url.searchParams.get("halt") === "1",
+      keepBuild: true
+    }, id);
+    nativeBuilds.set(id, build);
+    if (nativeBuilds.size > 8) {
+      const oldest = nativeBuilds.keys().next().value;
+      const previous = nativeBuilds.get(oldest);
+      nativeBuilds.delete(oldest);
+      removeBuild(previous.workspace).catch((error) => console.error(error.message));
+    }
+    const files = [...build.files].map(([path3, { size, type }]) => ({ path: path3, size, type }));
+    return sendJson(response, 200, { status: build.status, main: build.main, engine: build.engine, files });
+  }
+  const match = /^\/ide\/build\/(ols-[a-f\d-]{36})\/(file|sync\/(code|pdf))$/.exec(url.pathname);
+  if (request.method === "GET" && match) {
+    const build = nativeBuilds.get(match[1]);
+    if (!build) return sendJson(response, 404, { error: "\u672C\u5730\u7F16\u8BD1\u7ED3\u679C\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u7F16\u8BD1\u3002" });
+    if (match[3]) return sendJson(response, 200, await syncBuild(build, match[3], url.searchParams));
+    return compileAsset(response, build, url.searchParams.get("name"));
+  }
+  return sendJson(response, 404, { error: "\u6CA1\u6709\u6B64\u5730\u5740\u3002" });
 }
 var server = import_node_http.default.createServer({ requestTimeout: 12e4, headersTimeout: 15e3 }, async (request, response) => {
   response.setHeader("Cache-Control", "no-store");
@@ -1823,27 +2838,18 @@ var server = import_node_http.default.createServer({ requestTimeout: 12e4, heade
     response.end(asset[1]);
     return;
   }
-  if (request.method !== "POST" || url.pathname !== "/compile") {
-    sendJson(response, 404, { error: "\u6CA1\u6709\u6B64\u5730\u5740\u3002" });
-    return;
-  }
-  const supplied = Buffer.from(request.headers["x-ols-token"] ?? "");
-  if (request.headers.origin !== localTexOrigin || supplied.length !== tokenBytes.length || !(0, import_node_crypto.timingSafeEqual)(supplied, tokenBytes)) {
-    sendJson(response, 403, { error: "\u8BF7\u4ECE\u672C\u5730\u7F16\u8BD1\u52A9\u624B\u9875\u9762\u53D1\u8D77\u7F16\u8BD1\u3002" });
-    return;
-  }
-  if (request.headers["content-type"] !== "application/zip") {
-    sendJson(response, 415, { error: "\u8BF7\u9009\u62E9 Overleaf \u9879\u76EE ZIP\u3002" });
-    return;
-  }
-  if (compiling) {
-    sendJson(response, 409, { error: "\u672C\u5730\u52A9\u624B\u6B63\u5728\u7F16\u8BD1\u53E6\u4E00\u4EFD\u9879\u76EE\u3002\u8BF7\u7A0D\u5019\u518D\u8BD5\u3002" });
-    return;
-  }
-  compiling = true;
   try {
-    const archive = await readArchive(request);
-    const { pdf, main, engine } = await compileProject(archive, {
+    if (url.pathname.startsWith("/ide/")) {
+      await bridge(request, response, url);
+      return;
+    }
+    if (request.method !== "POST" || url.pathname !== "/compile") {
+      return sendJson(response, 404, { error: "\u6CA1\u6709\u6B64\u5730\u5740\u3002" });
+    }
+    if (request.headers.origin !== localTexOrigin || !authorized(request)) {
+      return sendJson(response, 403, { error: "\u8BF7\u4ECE\u672C\u5730\u7F16\u8BD1\u52A9\u624B\u9875\u9762\u53D1\u8D77\u7F16\u8BD1\u3002" });
+    }
+    const { pdf, main, engine } = await compile(request, response, {
       main: url.searchParams.get("main") ?? "",
       engine: url.searchParams.get("engine") ?? "auto"
     });
@@ -1855,20 +2861,28 @@ var server = import_node_http.default.createServer({ requestTimeout: 12e4, heade
     });
     response.end(pdf);
   } catch (error) {
+    if (response.destroyed || response.headersSent) return;
     if (error instanceof CompileError) {
       if (error.status === 413) {
         response.setHeader("Connection", "close");
         request.resume();
       }
-      sendJson(response, error.status, { error: error.message, log: error.log, choices: error.choices });
+      sendJson(response, error.status, { error: error.message, log: error.log, choices: error.choices, compileStatus: error.compileStatus });
     } else {
       console.error(error.message);
       sendJson(response, 500, { error: "\u672C\u5730\u52A9\u624B\u9047\u5230\u9519\u8BEF\u3002\u8BF7\u68C0\u67E5\u542F\u52A8\u7A97\u53E3\u7684\u8F93\u51FA\u3002" });
     }
-  } finally {
-    compiling = false;
   }
 });
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, () => {
+    compiling?.controller.abort();
+    server.close(async () => {
+      await Promise.allSettled([...nativeBuilds.values()].map((build) => removeBuild(build.workspace)));
+      process.exit();
+    });
+  });
+}
 server.once("error", (error) => {
   console.error(error.code === "EADDRINUSE" ? "\u672C\u5730\u7F16\u8BD1\u7AEF\u53E3 " + port + " \u5DF2\u88AB\u5360\u7528\u3002" : error.message);
   process.exitCode = 1;
