@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Overleaf LaTeX Suite
 // @namespace    local.overleaf-latex-suite
-// @version      2.1.10
+// @version      2.1.11
 // @description  完整原版片段集、JavaScript/节点片段、作用域、分数、矩阵、Conceal、预览和 Vim 辅助
 // @author       Local adaptation; artisticat1; superle3
 // @license      MIT
@@ -3812,7 +3812,8 @@ THE SOFTWARE.
         concealEnabled: "Conceal\uFF1A\u7B26\u53F7\u663E\u793A",
         mathPreviewEnabled: "\u516C\u5F0F\u5B9E\u65F6\u9884\u89C8",
         pdfSyncEnabled: "PDF \u53CC\u51FB\u5B9A\u4F4D\u5E76\u9009\u4E2D\u6E90\u7801",
-        pdfLinkHistoryEnabled: "PDF \u5185\u90E8\u94FE\u63A5\u8DF3\u8F6C\u540E\u53EF\u8FD4\u56DE"
+        pdfLinkHistoryEnabled: "PDF \u5185\u90E8\u94FE\u63A5\u8DF3\u8F6C\u540E\u53EF\u8FD4\u56DE",
+        pdfLinkPreviewEnabled: "PDF \u5185\u90E8\u94FE\u63A5\u60AC\u505C\u9884\u89C8"
       };
       advancedFields = {
         builtInProfile: ["\u9ED8\u8BA4\u7247\u6BB5\u96C6", "overleaf", { overleaf: "\u539F\u7248\u7247\u6BB5 + Overleaf \u516C\u5F0F\u73AF\u5883\u9002\u914D", original: "LaTeX Suite \u539F\u7248", none: "\u4EC5\u4F7F\u7528\u81EA\u5B9A\u4E49\u7247\u6BB5" }],
@@ -10103,6 +10104,27 @@ Defaulting to 2020, but this will stop working in the future.`)), t.ecmaVersion 
       init_sval();
       parser = new Kt({ ecmaVer: "latest" });
       parseBody = (body) => parser.parse("function __ols_source(require) {\n" + body + "\n}");
+    }
+  });
+
+  // src/preview-position.js
+  function previewPosition(coords, editor, box, viewport, preferAbove) {
+    const topEdge = Math.max(8, editor.top + 6);
+    const bottomEdge = Math.min(viewport.height - 8, editor.bottom - 6);
+    if (coords.bottom <= topEdge || coords.top >= bottomEdge || bottomEdge <= topEdge) return null;
+    const above = coords.top - box.height - 10;
+    const below = coords.bottom + 10;
+    const aboveFits = above >= topEdge;
+    const belowFits = below + box.height <= bottomEdge;
+    if (!aboveFits && !belowFits) return null;
+    const top = preferAbove && aboveFits ? above : belowFits ? below : above;
+    const leftEdge = Math.max(8, (editor.left ?? 0) + 6);
+    const rightEdge = Math.min(viewport.width - 8, (editor.right ?? viewport.width) - 6);
+    const left = Math.max(leftEdge, Math.min(coords.left, rightEdge - box.width));
+    return { left, top };
+  }
+  var init_preview_position = __esm({
+    "src/preview-position.js"() {
     }
   });
 
@@ -38187,27 +38209,6 @@ ${output}
     }
   });
 
-  // src/preview-position.js
-  function previewPosition(coords, editor, box, viewport, preferAbove) {
-    const topEdge = Math.max(8, editor.top + 6);
-    const bottomEdge = Math.min(viewport.height - 8, editor.bottom - 6);
-    if (coords.bottom <= topEdge || coords.top >= bottomEdge || bottomEdge <= topEdge) return null;
-    const above = coords.top - box.height - 10;
-    const below = coords.bottom + 10;
-    const aboveFits = above >= topEdge;
-    const belowFits = below + box.height <= bottomEdge;
-    if (!aboveFits && !belowFits) return null;
-    const top = preferAbove && aboveFits ? above : belowFits ? below : above;
-    const leftEdge = Math.max(8, (editor.left ?? 0) + 6);
-    const rightEdge = Math.min(viewport.width - 8, (editor.right ?? viewport.width) - 6);
-    const left = Math.max(leftEdge, Math.min(coords.left, rightEdge - box.width));
-    return { left, top };
-  }
-  var init_preview_position = __esm({
-    "src/preview-position.js"() {
-    }
-  });
-
   // src/preview.js
   var preview_exports = {};
   __export(preview_exports, {
@@ -38892,6 +38893,9 @@ ${output}
         .ols-preview-selection{background:var(--ols-preview-selection-bg);border-radius:2px}
         .ols-preview-selected-source:not([hidden]){display:block;margin-top:6px;padding:3px 5px;border-radius:3px;background:var(--ols-preview-selection-bg);font:13px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
         .textLayer ::highlight(ols-pdf-selection){background-color:rgba(63,127,255,.4)}
+        .ols-pdf-link-preview{box-sizing:border-box;position:fixed;z-index:9999;pointer-events:none;user-select:none;padding:6px;border:1px solid #b8bec6;border-radius:7px;background:#fff;color:#343c46;box-shadow:0 3px 14px #0003;font:12px/1.5 system-ui}
+        .ols-pdf-link-preview>div{text-align:right;padding:0 3px 3px}
+        .ols-pdf-link-preview canvas{display:block}
         @media(max-width:600px){.ols-options,.ols-dialog .ols-field{grid-template-columns:1fr}.ols-dialog{padding:14px}}
     `, document.head);
     style.id = "ols-ui-style";
@@ -39532,10 +39536,19 @@ ${output}
     refreshBrowserPreview();
   }
 
+  // src/pdf-links.js
+  var pdfViewerSelector = ".pdfjs-viewer-inner, .pdfjs-viewer:not(.pdfjs-viewer-outer)";
+  var pdfPageSelector = ".page[data-page-number]";
+  function findPdfLink(target) {
+    const link = target?.closest?.('.annotationLayer .linkAnnotation a[href^="#"]');
+    if (!link?.hash || link.target && link.target !== "_self" || link.hasAttribute("download")) return null;
+    const page = link.closest(pdfPageSelector);
+    const viewer = page?.closest(pdfViewerSelector);
+    return viewer ? { link, page, viewer } : null;
+  }
+
   // src/pdf-history.js
   var stateKey = "overleafLatexSuitePdfPosition";
-  var viewerSelector = ".pdfjs-viewer-inner, .pdfjs-viewer:not(.pdfjs-viewer-outer)";
-  var pageSelector = ".page[data-page-number]";
   function bookmark(viewer, page, documentId) {
     const viewport = viewer.getBoundingClientRect();
     const bounds = page.getBoundingClientRect();
@@ -39560,15 +39573,15 @@ ${output}
       if (!enabled() || !page.isConnected || window.location.href !== url) return;
       const rect = viewer.getBoundingClientRect();
       const center = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      const visible = center?.closest(pageSelector);
-      const destination = bookmark(viewer, visible && viewer.contains(visible) ? visible : page, origin.documentId);
-      if (!destination) return;
+      const visible = center?.closest(pdfPageSelector);
+      const destination2 = bookmark(viewer, visible && viewer.contains(visible) ? visible : page, origin.documentId);
+      if (!destination2) return;
       const state = history.state;
       const current = state?.[stateKey];
       const { trail, index } = current?.url === url ? current : { trail: window.crypto.randomUUID(), index: 0 };
       activePosition = { ...origin, trail, index, url };
       history.replaceState({ ...state, [stateKey]: activePosition }, "");
-      const next = { ...destination, trail, index: index + 1, url };
+      const next = { ...destination2, trail, index: index + 1, url };
       history.pushState({ ...state, [stateKey]: next }, "");
       activePosition = next;
     }
@@ -39579,12 +39592,10 @@ ${output}
     window.addEventListener("click", (event) => {
       finishPending();
       if (!enabled() || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const link = event.target.closest?.('.annotationLayer .linkAnnotation a[href^="#"]');
-      if (!link?.hash || link.target && link.target !== "_self" || link.hasAttribute("download")) return;
-      const page = link.closest(pageSelector);
-      const viewer = page?.closest(viewerSelector);
-      if (!viewer) return;
-      const firstPage = viewer.querySelector(pageSelector);
+      const target = findPdfLink(event.target);
+      if (!target) return;
+      const { page, viewer } = target;
+      const firstPage = viewer.querySelector(pdfPageSelector);
       if (!documents.has(firstPage)) documents.set(firstPage, window.crypto.randomUUID());
       const origin = bookmark(viewer, page, documents.get(firstPage));
       if (origin) pending = {
@@ -39603,8 +39614,8 @@ ${output}
       window.addEventListener(type, finishPending, { capture: true, passive: true });
     }
     function restore(position) {
-      for (const viewer of document.querySelectorAll(viewerSelector)) {
-        if (documents.get(viewer.querySelector(pageSelector)) !== position.documentId) continue;
+      for (const viewer of document.querySelectorAll(pdfViewerSelector)) {
+        if (documents.get(viewer.querySelector(pdfPageSelector)) !== position.documentId) continue;
         const page = viewer.querySelector('.page[data-page-number="' + Number(position.page) + '"]');
         if (!page) return false;
         const rect = page.getBoundingClientRect();
@@ -39624,6 +39635,186 @@ ${output}
       if (enabled() && restore(activePosition)) return;
       if (previous?.trail === activePosition.trail && previous.index > activePosition.index) history.back();
     });
+  }
+
+  // src/pdf-link-preview.js
+  init_preview_position();
+  function watchPdfDocuments(page, onDocument) {
+    function attach() {
+      const prototype = page.pdfjsViewer?.PDFViewer?.prototype;
+      if (typeof prototype?.setDocument !== "function") return;
+      const setDocument = prototype.setDocument;
+      prototype.setDocument = function(pdf) {
+        const result = setDocument.apply(this, arguments);
+        if (this.container?.matches(pdfViewerSelector)) onDocument(this, pdf);
+        return result;
+      };
+    }
+    if (page.pdfjsViewer) {
+      attach();
+    } else if (!Object.getOwnPropertyDescriptor(page, "pdfjsViewer")) {
+      Object.defineProperty(page, "pdfjsViewer", {
+        configurable: true,
+        set(value) {
+          Object.defineProperty(page, "pdfjsViewer", {
+            value,
+            writable: true,
+            configurable: true,
+            enumerable: true
+          });
+          queueMicrotask(attach);
+        }
+      });
+    }
+  }
+  function destination(link) {
+    const name = unescape(link.hash.slice(1));
+    if (name.startsWith("[")) {
+      try {
+        const explicit = JSON.parse(name);
+        if (Array.isArray(explicit)) return explicit;
+      } catch {
+      }
+    }
+    return name;
+  }
+  function cropDestination(page, viewport, dest, target) {
+    const { width, height } = viewport;
+    const kind = dest[1]?.name;
+    const rect = dest.slice(2, 6);
+    if (kind === "FitR" && rect.length === 4 && rect.every(Number.isFinite)) {
+      const [x1, y1, x22, y22] = viewport.convertToViewportRectangle(rect);
+      const left = Math.max(0, Math.min(x1, x22) - 12);
+      const top2 = Math.max(0, Math.min(y1, y22) - 12);
+      const right = Math.min(width, Math.max(x1, x22) + 12);
+      const bottom = Math.min(height, Math.max(y1, y22) + 12);
+      if (right > left && bottom > top2) return { left, top: top2, width: right - left, height: bottom - top2 };
+    }
+    const [pageLeft, , , pageTop] = page.view;
+    const x2 = ["XYZ", "FitV", "FitBV"].includes(kind) ? dest[2] : pageLeft;
+    const y2 = kind === "XYZ" ? dest[3] : ["FitH", "FitBH"].includes(kind) ? dest[2] : pageTop;
+    const [, offset] = viewport.convertToViewportPoint(Number.isFinite(x2) ? x2 : pageLeft, Number.isFinite(y2) ? y2 : pageTop);
+    const float = typeof target === "string" && /^(?:figure|table)\./i.test(target);
+    const cropHeight = Math.min(height, float ? 300 : 170);
+    const top = Math.max(0, Math.min(height - cropHeight, offset - (float ? 215 : 42)));
+    const margin = Math.min(32, width * 0.06);
+    return { left: margin, top, width: width - 2 * margin, height: cropHeight };
+  }
+  function installPdfLinkPreview(enabled) {
+    const page = typeof unsafeWindow === "object" ? unsafeWindow : window;
+    const viewers = /* @__PURE__ */ new WeakMap();
+    let active;
+    let tooltip;
+    function dismiss() {
+      if (!active) return;
+      clearTimeout(active.timer);
+      active.render?.cancel();
+      active = void 0;
+      if (tooltip) {
+        tooltip.hidden = true;
+        tooltip.replaceChildren();
+      }
+    }
+    watchPdfDocuments(page, (viewer, pdf) => {
+      viewers.set(viewer.container, viewer);
+      if (active?.viewer === viewer && active.pdf !== pdf) dismiss();
+    });
+    async function show(job) {
+      const { link, viewer, pdf } = job;
+      const current = () => active === job && enabled() && link.isConnected && viewer.pdfDocument === pdf;
+      if (!current()) return;
+      const target = destination(link);
+      const dest = Array.isArray(target) ? target : await pdf.getDestination(target);
+      if (!current() || !Array.isArray(dest)) return;
+      const ref = dest[0];
+      const index = typeof ref === "number" ? ref : ref && await pdf.getPageIndex(ref);
+      if (!current() || !Number.isInteger(index) || index < 0 || index >= pdf.numPages) return;
+      const pdfPage = await pdf.getPage(index + 1);
+      if (!current()) return;
+      const rotation = (pdfPage.rotate + (viewer.pagesRotation ?? 0)) % 360;
+      const viewport = pdfPage.getViewport({ scale: 1, rotation });
+      const crop = cropDestination(pdfPage, viewport, dest, target);
+      const anchor = link.getBoundingClientRect();
+      const room = Math.max(anchor.top, window.innerHeight - anchor.bottom) - 52;
+      const scale = Math.min(
+        1.35,
+        (Math.min(560, window.innerWidth - 24) - 16) / crop.width,
+        Math.min(room, 300) / crop.height
+      );
+      if (room < 40 || !Number.isFinite(scale) || scale <= 0) return;
+      const canvas = document.createElement("canvas");
+      const density = Math.min(window.devicePixelRatio || 1, 2);
+      const pixels = scale * density;
+      canvas.width = Math.ceil(crop.width * pixels);
+      canvas.height = Math.ceil(crop.height * pixels);
+      canvas.style.width = Math.floor(crop.width * scale) + "px";
+      canvas.style.height = Math.floor(crop.height * scale) + "px";
+      const canvasContext = canvas.getContext("2d");
+      if (!canvasContext) return;
+      job.render = pdfPage.render({
+        canvasContext,
+        viewport,
+        background: "#fff",
+        transform: [pixels, 0, 0, pixels, -crop.left * pixels, -crop.top * pixels],
+        optionalContentConfigPromise: viewer.optionalContentConfigPromise
+      });
+      await job.render.promise;
+      job.render = void 0;
+      if (!current()) return;
+      if (!tooltip) {
+        tooltip = document.createElement("div");
+        tooltip.className = "ols-pdf-link-preview notranslate";
+        tooltip.setAttribute("translate", "no");
+        tooltip.setAttribute("role", "tooltip");
+        document.body.append(tooltip);
+      }
+      const label = document.createElement("div");
+      label.textContent = "\u7B2C " + (index + 1) + " \u9875";
+      tooltip.replaceChildren(label, canvas);
+      tooltip.style.visibility = "hidden";
+      tooltip.hidden = false;
+      const screen = { width: window.innerWidth, height: window.innerHeight };
+      const position = previewPosition(
+        link.getBoundingClientRect(),
+        { top: 0, bottom: screen.height },
+        tooltip.getBoundingClientRect(),
+        screen,
+        false
+      );
+      if (!position) return dismiss();
+      tooltip.style.left = position.left + "px";
+      tooltip.style.top = position.top + "px";
+      tooltip.style.visibility = "";
+    }
+    function enter(event) {
+      if (!enabled() || event.pointerType === "touch") return;
+      const target = findPdfLink(event.target);
+      const viewer = target && viewers.get(target.viewer);
+      if (!viewer?.pdfDocument || active?.link === target.link) return;
+      dismiss();
+      const job = { link: target.link, viewer, pdf: viewer.pdfDocument };
+      active = job;
+      job.timer = setTimeout(() => {
+        show(job).catch(() => {
+          if (active === job) dismiss();
+        });
+      }, 280);
+    }
+    function leave(event) {
+      if (active?.link.contains(event.target) && !active.link.contains(event.relatedTarget)) dismiss();
+    }
+    window.addEventListener("pointerover", enter, true);
+    window.addEventListener("pointerout", leave, true);
+    window.addEventListener("focusin", (event) => {
+      if (event.target.matches?.(":focus-visible")) enter(event);
+    }, true);
+    window.addEventListener("focusout", leave, true);
+    for (const type of ["pointerdown", "click", "scroll", "resize", "pagehide"]) {
+      window.addEventListener(type, dismiss, { capture: true, passive: true });
+    }
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") dismiss();
+    }, true);
   }
 
   // src/main.js
@@ -39692,6 +39883,7 @@ ${output}
       startupError = "\u8BBE\u7F6E\u8BFB\u53D6\u5931\u8D25\uFF1A" + reason.message;
     }
     installPdfHistory(() => preferences.enabled && preferences.pdfLinkHistoryEnabled);
+    installPdfLinkPreview(() => preferences.enabled && preferences.pdfLinkPreviewEnabled);
     const views = /* @__PURE__ */ new Set();
     let ui2, api2, loading, cm, bootstrap, vim, lastView;
     let status = "\u7B49\u5F85 Overleaf \u6E90\u7801\u7F16\u8F91\u5668\u3002";
