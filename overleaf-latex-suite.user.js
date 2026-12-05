@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Overleaf LaTeX Suite
 // @namespace    local.overleaf-latex-suite
-// @version      2.1.11
+// @version      2.1.12
 // @description  完整原版片段集、JavaScript/节点片段、作用域、分数、矩阵、Conceal、预览和 Vim 辅助
 // @author       Local adaptation; artisticat1; superle3
 // @license      MIT
@@ -10122,6 +10122,35 @@ Defaulting to 2020, but this will stop working in the future.`)), t.ecmaVersion 
     const rightEdge = Math.min(viewport.width - 8, (editor.right ?? viewport.width) - 6);
     const left = Math.max(leftEdge, Math.min(coords.left, rightEdge - box.width));
     return { left, top };
+  }
+  function previewScroll(formula) {
+    const maxLeft = formula.scrollWidth - formula.clientWidth;
+    const maxTop = formula.scrollHeight - formula.clientHeight;
+    if (maxLeft <= 0 && maxTop <= 0) return null;
+    if (formula.classList.contains("ols-preview-selection")) return { left: maxLeft / 2, top: maxTop / 2 };
+    let targets = formula.querySelectorAll(".ols-preview-selection");
+    if (!targets.length) {
+      const cursor = formula.querySelector(".ols-preview-cursor");
+      targets = cursor ? [cursor] : formula.querySelectorAll(".ols-preview-scroll-target");
+    }
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (const target of targets) {
+      for (const rect of target.getClientRects()) {
+        if (!rect.width || !rect.height) continue;
+        left = Math.min(left, rect.left);
+        right = Math.max(right, rect.right);
+        top = Math.min(top, rect.top);
+        bottom = Math.max(bottom, rect.bottom);
+      }
+    }
+    if (left === Infinity) return null;
+    const box = formula.getBoundingClientRect();
+    const centerX = (left + right) / 2 - box.left - formula.clientLeft;
+    const centerY = (top + bottom) / 2 - box.top - formula.clientTop;
+    return {
+      left: Math.max(0, Math.min(maxLeft, formula.scrollLeft + centerX - formula.clientWidth / 2)),
+      top: Math.max(0, Math.min(maxTop, formula.scrollTop + centerY - formula.clientHeight / 2))
+    };
   }
   var init_preview_position = __esm({
     "src/preview-position.js"() {
@@ -23697,6 +23726,10 @@ ${output}
         break;
       }
     }
+    const before = glyphs.findLast((glyph) => glyph.to <= cursor);
+    const after = glyphs.find((glyph) => glyph.from >= cursor);
+    const nearest = !before || after && after.from - cursor <= cursor - before.to ? after : before;
+    if (nearest) return { ...nearest.selection ?? nearest, scrollOnly: true };
   }
   function cursorChanges(text2, cursor, settings) {
     if (!settings.mathPreviewShowCursor && !settings.mathPreviewBracketHighlighting) return [];
@@ -23785,8 +23818,9 @@ ${output}
   }
   function decoratePreview(text2, bounds, range, cursor, settings) {
     const changes = cursor === void 0 ? [] : cursorChanges(text2, cursor - bounds.inner_start, settings);
+    const className = range?.scrollOnly ? "ols-preview-scroll-target" : "ols-preview-selection";
     for (const { from, to, script: script2 } of range ? selectionRanges(text2, bounds, range) : []) {
-      const open2 = "\\htmlClass{ols-preview-selection}{";
+      const open2 = "\\htmlClass{" + className + "}{";
       if (script2) {
         const marker = changes.find((change) => change.at === from && change.order === 2);
         if (marker) marker.insert = "{" + marker.insert;
@@ -38230,6 +38264,7 @@ ${output}
         this.node.hidden = true;
         document.body.append(this.node);
         this.formula = document.createElement("div");
+        this.formula.className = "ols-preview-formula";
         this.node.append(this.formula);
         this.highlightedSource = document.createElement("code");
         this.highlightedSource.className = "ols-preview-selected-source";
@@ -38239,7 +38274,9 @@ ${output}
         this.status.className = "ols-preview-status";
         this.status.hidden = true;
         this.node.append(this.status);
-        this.reposition = () => this.refresh(view);
+        this.reposition = (event) => {
+          if (event.target !== this.formula && event.target !== this.highlightedSource) this.refresh(view);
+        };
         window.addEventListener("resize", this.reposition);
         window.addEventListener("scroll", this.reposition, true);
         window.addEventListener("ols:preview-styles", this.reposition);
@@ -38300,7 +38337,7 @@ ${output}
         const cursorRange = cursor === void 0 ? void 0 : previewCursorRange(equation, bounds, cursor);
         const range = hasSelection ? { from, to } : cursorRange;
         const marked = decoratePreview(equation, bounds, wholeFormula ? void 0 : range, cursor, settings);
-        const sourceRange2 = hasSelection ? selection : cursorRange;
+        const sourceRange2 = hasSelection ? selection : cursorRange?.scrollOnly ? void 0 : cursorRange;
         const source = sourceRange2 ? view.state.sliceDoc(sourceRange2.from, sourceRange2.to) : "";
         if (this.highlightedSource.textContent !== source) this.highlightedSource.textContent = source;
         this.highlightedSource.hidden = !sourceRange2;
@@ -38367,9 +38404,10 @@ ${output}
             coords: view.coordsAtPos(view.state.selection.main.head),
             anchor: view.coordsAtPos(this.anchor),
             editor: view.scrollDOM.getBoundingClientRect(),
-            box: this.node.getBoundingClientRect()
+            box: this.node.getBoundingClientRect(),
+            scroll: this.status.hidden ? previewScroll(this.formula) : null
           }),
-          write: ({ coords, anchor, editor, box }) => {
+          write: ({ coords, anchor, editor, box, scroll }) => {
             if (!coords || this.text === null) return;
             const topEdge = Math.max(8, editor.top + 6);
             const bottomEdge = Math.min(innerHeight - 8, editor.bottom - 6);
@@ -38393,7 +38431,7 @@ ${output}
               return;
             }
             const position = previewPosition(
-              { ...coords, left: anchor?.left ?? coords.left },
+              { top: coords.top, bottom: coords.bottom, left: anchor?.left ?? coords.left },
               editor,
               box,
               { width: innerWidth, height: innerHeight },
@@ -38406,6 +38444,10 @@ ${output}
             }
             this.node.style.left = position.left + "px";
             this.node.style.top = position.top + "px";
+            if (scroll) {
+              this.formula.scrollLeft = scroll.left;
+              this.formula.scrollTop = scroll.top;
+            }
             this.node.style.visibility = "visible";
             this.visible = true;
           }
@@ -38885,13 +38927,14 @@ ${output}
         .ols-dialog button{border:1px solid #9baea3;border-radius:5px;padding:6px 10px;background:#f3f8f5;color:#172b23;cursor:pointer}.ols-dialog .ols-primary{background:#187849;color:#fff}
         .ols-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.ols-dialog footer{position:sticky;bottom:-22px;background:#fff;padding:10px 0;display:flex;justify-content:flex-end;gap:8px}
         .ols-error{color:#b42318;min-height:20px}.ols-status,.ols-help{color:#476453}.ols-dialog details{margin:12px 0;border-top:1px solid #d8e5de;padding-top:9px}.ols-dialog summary{cursor:pointer;font-weight:600}
-        .ols-preview{box-sizing:border-box;position:fixed;z-index:9999;max-width:min(680px,calc(100vw - 24px));max-height:260px;overflow:auto;border:1px solid #c8c8c8;border-radius:7px;padding:10px 12px;background:#f8f8f8;color:#222;box-shadow:0 2px 8px #0002;pointer-events:none;user-select:none;font-size:var(--ols-preview-font-size,16px);line-height:1.3}
+        .ols-preview{box-sizing:border-box;position:fixed;z-index:9999;max-width:min(680px,calc(100vw - 24px));max-height:260px;overflow:hidden;border:1px solid #c8c8c8;border-radius:7px;padding:10px 12px;background:#f8f8f8;color:#222;box-shadow:0 2px 8px #0002;pointer-events:none;user-select:none;font-size:var(--ols-preview-font-size,16px);line-height:1.3}
+        .ols-preview:not([hidden]){display:flex;flex-direction:column}.ols-preview-formula{min-height:0;overflow:auto}
         .ols-preview .katex-display{margin:0;text-align:left}.ols-preview .katex-display>.katex{text-align:left}.ols-preview .katex{white-space:nowrap}
         .ols-preview[data-theme=dark]{background:#252526;border-color:#535353;color:#f0f0f0;box-shadow:0 2px 8px #0005}.ols-preview[data-theme=dark] .ols-preview-status{color:#e4b877}
         .ols-preview .ols-preview-cursor{color:#b76d26}.ols-preview .ols-preview-highlight{background:#eac75c35}.ols-preview .ols-preview-status{font:11px/1.5 system-ui;color:#916633;margin-top:10px;max-width:500px;white-space:normal}.ols-preview .ols-preview-source{font:13px/1.5 monospace;white-space:pre-wrap}
         .ols-preview{--ols-preview-selection-bg:#fcd46b80}.ols-preview[data-theme=dark]{--ols-preview-selection-bg:#f7ba484a}
         .ols-preview-selection{background:var(--ols-preview-selection-bg);border-radius:2px}
-        .ols-preview-selected-source:not([hidden]){display:block;margin-top:6px;padding:3px 5px;border-radius:3px;background:var(--ols-preview-selection-bg);font:13px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+        .ols-preview-selected-source:not([hidden]){display:block;max-height:5.6em;overflow:auto;margin-top:6px;padding:3px 5px;border-radius:3px;background:var(--ols-preview-selection-bg);font:13px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
         .textLayer ::highlight(ols-pdf-selection){background-color:rgba(63,127,255,.4)}
         .ols-pdf-link-preview{box-sizing:border-box;position:fixed;z-index:9999;pointer-events:none;user-select:none;padding:6px;border:1px solid #b8bec6;border-radius:7px;background:#fff;color:#343c46;box-shadow:0 3px 14px #0003;font:12px/1.5 system-ui}
         .ols-pdf-link-preview>div{text-align:right;padding:0 3px 3px}
