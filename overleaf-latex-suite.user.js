@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Overleaf LaTeX Suite
 // @namespace    local.overleaf-latex-suite
-// @version      2.1.12
+// @version      2.1.13
 // @description  完整原版片段集、JavaScript/节点片段、作用域、分数、矩阵、Conceal、预览和 Vim 辅助
 // @author       Local adaptation; artisticat1; superle3
 // @license      MIT
@@ -38936,8 +38936,9 @@ ${output}
         .ols-preview-selection{background:var(--ols-preview-selection-bg);border-radius:2px}
         .ols-preview-selected-source:not([hidden]){display:block;max-height:5.6em;overflow:auto;margin-top:6px;padding:3px 5px;border-radius:3px;background:var(--ols-preview-selection-bg);font:13px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
         .textLayer ::highlight(ols-pdf-selection){background-color:rgba(63,127,255,.4)}
-        .ols-pdf-link-preview{box-sizing:border-box;position:fixed;z-index:9999;pointer-events:none;user-select:none;padding:6px;border:1px solid #b8bec6;border-radius:7px;background:#fff;color:#343c46;box-shadow:0 3px 14px #0003;font:12px/1.5 system-ui}
-        .ols-pdf-link-preview>div{text-align:right;padding:0 3px 3px}
+        .ols-pdf-link-preview{box-sizing:border-box;position:fixed;z-index:9999;user-select:none;padding:6px;border:1px solid #b8bec6;border-radius:7px;background:#fff;color:#343c46;box-shadow:0 3px 14px #0003;font:12px/1.5 system-ui}
+        .ols-pdf-link-preview-page{text-align:right;padding:0 3px 3px}
+        .ols-pdf-link-preview-scroll{overflow:hidden auto;overscroll-behavior-y:contain}
         .ols-pdf-link-preview canvas{display:block}
         @media(max-width:600px){.ols-options,.ols-dialog .ols-field{grid-template-columns:1fr}.ols-dialog{padding:14px}}
     `, document.head);
@@ -39751,12 +39752,16 @@ ${output}
     function dismiss() {
       if (!active) return;
       clearTimeout(active.timer);
+      clearTimeout(active.leaveTimer);
       active.render?.cancel();
       active = void 0;
       if (tooltip) {
         tooltip.hidden = true;
         tooltip.replaceChildren();
       }
+    }
+    function inTooltip(target) {
+      return target?.nodeType && tooltip && !tooltip.hidden && tooltip.contains(target);
     }
     watchPdfDocuments(page, (viewer, pdf) => {
       viewers.set(viewer.container, viewer);
@@ -39781,24 +39786,24 @@ ${output}
       const room = Math.max(anchor.top, window.innerHeight - anchor.bottom) - 52;
       const scale = Math.min(
         1.35,
-        (Math.min(560, window.innerWidth - 24) - 16) / crop.width,
+        (Math.min(560, window.innerWidth - 24) - 32) / crop.width,
         Math.min(room, 300) / crop.height
       );
       if (room < 40 || !Number.isFinite(scale) || scale <= 0) return;
       const canvas = document.createElement("canvas");
       const density = Math.min(window.devicePixelRatio || 1, 2);
-      const pixels = scale * density;
+      const pixels = Math.min(scale * density, 8192 / viewport.height);
       canvas.width = Math.ceil(crop.width * pixels);
-      canvas.height = Math.ceil(crop.height * pixels);
+      canvas.height = Math.ceil(viewport.height * pixels);
       canvas.style.width = Math.floor(crop.width * scale) + "px";
-      canvas.style.height = Math.floor(crop.height * scale) + "px";
+      canvas.style.height = Math.floor(viewport.height * scale) + "px";
       const canvasContext = canvas.getContext("2d");
       if (!canvasContext) return;
       job.render = pdfPage.render({
         canvasContext,
         viewport,
         background: "#fff",
-        transform: [pixels, 0, 0, pixels, -crop.left * pixels, -crop.top * pixels],
+        transform: [pixels, 0, 0, pixels, -crop.left * pixels, 0],
         optionalContentConfigPromise: viewer.optionalContentConfigPromise
       });
       await job.render.promise;
@@ -39812,8 +39817,13 @@ ${output}
         document.body.append(tooltip);
       }
       const label = document.createElement("div");
+      label.className = "ols-pdf-link-preview-page";
       label.textContent = "\u7B2C " + (index + 1) + " \u9875";
-      tooltip.replaceChildren(label, canvas);
+      const scroller = document.createElement("div");
+      scroller.className = "ols-pdf-link-preview-scroll";
+      scroller.style.height = Math.floor(crop.height * scale) + "px";
+      scroller.append(canvas);
+      tooltip.replaceChildren(label, scroller);
       tooltip.style.visibility = "hidden";
       tooltip.hidden = false;
       const screen = { width: window.innerWidth, height: window.innerHeight };
@@ -39827,13 +39837,22 @@ ${output}
       if (!position) return dismiss();
       tooltip.style.left = position.left + "px";
       tooltip.style.top = position.top + "px";
+      scroller.scrollTop = crop.top * scale;
       tooltip.style.visibility = "";
     }
     function enter(event) {
       if (!enabled() || event.pointerType === "touch") return;
+      if (active && inTooltip(event.target)) {
+        clearTimeout(active.leaveTimer);
+        return;
+      }
       const target = findPdfLink(event.target);
       const viewer = target && viewers.get(target.viewer);
-      if (!viewer?.pdfDocument || active?.link === target.link) return;
+      if (!viewer?.pdfDocument) return;
+      if (active?.link === target.link) {
+        clearTimeout(active.leaveTimer);
+        return;
+      }
       dismiss();
       const job = { link: target.link, viewer, pdf: viewer.pdfDocument };
       active = job;
@@ -39844,7 +39863,13 @@ ${output}
       }, 280);
     }
     function leave(event) {
-      if (active?.link.contains(event.target) && !active.link.contains(event.relatedTarget)) dismiss();
+      if (!active) return;
+      const inside = (target) => target?.nodeType && (active.link.contains(target) || inTooltip(target));
+      if (!inside(event.target) || inside(event.relatedTarget)) return;
+      if (event.type === "focusout" && (active.link.matches(":hover") || tooltip?.matches(":hover"))) return;
+      if (!tooltip || tooltip.hidden) return dismiss();
+      clearTimeout(active.leaveTimer);
+      active.leaveTimer = setTimeout(dismiss, 220);
     }
     window.addEventListener("pointerover", enter, true);
     window.addEventListener("pointerout", leave, true);
@@ -39852,7 +39877,12 @@ ${output}
       if (event.target.matches?.(":focus-visible")) enter(event);
     }, true);
     window.addEventListener("focusout", leave, true);
-    for (const type of ["pointerdown", "click", "scroll", "resize", "pagehide"]) {
+    for (const type of ["pointerdown", "click", "scroll"]) {
+      window.addEventListener(type, (event) => {
+        if (!inTooltip(event.target)) dismiss();
+      }, { capture: true, passive: true });
+    }
+    for (const type of ["resize", "pagehide"]) {
       window.addEventListener(type, dismiss, { capture: true, passive: true });
     }
     window.addEventListener("keydown", (event) => {
