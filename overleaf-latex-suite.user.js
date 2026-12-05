@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Overleaf LaTeX Suite
 // @namespace    local.overleaf-latex-suite
-// @version      2.1.9
+// @version      2.1.10
 // @description  完整原版片段集、JavaScript/节点片段、作用域、分数、矩阵、Conceal、预览和 Vim 辅助
 // @author       Local adaptation; artisticat1; superle3
 // @license      MIT
@@ -3811,7 +3811,8 @@ THE SOFTWARE.
         highlightDollarEnabled: "\u6570\u5B66\u5206\u9694\u7B26\u7740\u8272",
         concealEnabled: "Conceal\uFF1A\u7B26\u53F7\u663E\u793A",
         mathPreviewEnabled: "\u516C\u5F0F\u5B9E\u65F6\u9884\u89C8",
-        pdfSyncEnabled: "PDF \u53CC\u51FB\u5B9A\u4F4D\u5E76\u9009\u4E2D\u6E90\u7801"
+        pdfSyncEnabled: "PDF \u53CC\u51FB\u5B9A\u4F4D\u5E76\u9009\u4E2D\u6E90\u7801",
+        pdfLinkHistoryEnabled: "PDF \u5185\u90E8\u94FE\u63A5\u8DF3\u8F6C\u540E\u53EF\u8FD4\u56DE"
       };
       advancedFields = {
         builtInProfile: ["\u9ED8\u8BA4\u7247\u6BB5\u96C6", "overleaf", { overleaf: "\u539F\u7248\u7247\u6BB5 + Overleaf \u516C\u5F0F\u73AF\u5883\u9002\u914D", original: "LaTeX Suite \u539F\u7248", none: "\u4EC5\u4F7F\u7528\u81EA\u5B9A\u4E49\u7247\u6BB5" }],
@@ -39531,6 +39532,100 @@ ${output}
     refreshBrowserPreview();
   }
 
+  // src/pdf-history.js
+  var stateKey = "overleafLatexSuitePdfPosition";
+  var viewerSelector = ".pdfjs-viewer-inner, .pdfjs-viewer:not(.pdfjs-viewer-outer)";
+  var pageSelector = ".page[data-page-number]";
+  function bookmark(viewer, page, documentId) {
+    const viewport = viewer.getBoundingClientRect();
+    const bounds = page.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return null;
+    return {
+      documentId,
+      page: page.dataset.pageNumber,
+      x: (viewport.left - bounds.left) / bounds.width,
+      y: (viewport.top - bounds.top) / bounds.height
+    };
+  }
+  function installPdfHistory(enabled) {
+    const { history } = window;
+    const documents = /* @__PURE__ */ new WeakMap();
+    let activePosition = history.state?.[stateKey];
+    let pending;
+    function recordJump() {
+      if (!pending) return;
+      const { viewer, page, origin, top, left, url } = pending;
+      if (viewer.scrollTop === top && viewer.scrollLeft === left) return;
+      pending = void 0;
+      if (!enabled() || !page.isConnected || window.location.href !== url) return;
+      const rect = viewer.getBoundingClientRect();
+      const center = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      const visible = center?.closest(pageSelector);
+      const destination = bookmark(viewer, visible && viewer.contains(visible) ? visible : page, origin.documentId);
+      if (!destination) return;
+      const state = history.state;
+      const current = state?.[stateKey];
+      const { trail, index } = current?.url === url ? current : { trail: window.crypto.randomUUID(), index: 0 };
+      activePosition = { ...origin, trail, index, url };
+      history.replaceState({ ...state, [stateKey]: activePosition }, "");
+      const next = { ...destination, trail, index: index + 1, url };
+      history.pushState({ ...state, [stateKey]: next }, "");
+      activePosition = next;
+    }
+    function finishPending() {
+      recordJump();
+      pending = void 0;
+    }
+    window.addEventListener("click", (event) => {
+      finishPending();
+      if (!enabled() || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.('.annotationLayer .linkAnnotation a[href^="#"]');
+      if (!link?.hash || link.target && link.target !== "_self" || link.hasAttribute("download")) return;
+      const page = link.closest(pageSelector);
+      const viewer = page?.closest(viewerSelector);
+      if (!viewer) return;
+      const firstPage = viewer.querySelector(pageSelector);
+      if (!documents.has(firstPage)) documents.set(firstPage, window.crypto.randomUUID());
+      const origin = bookmark(viewer, page, documents.get(firstPage));
+      if (origin) pending = {
+        viewer,
+        page,
+        url: window.location.href,
+        top: viewer.scrollTop,
+        left: viewer.scrollLeft,
+        origin
+      };
+    }, true);
+    window.addEventListener("scroll", (event) => {
+      if (event.target === pending?.viewer) recordJump();
+    }, true);
+    for (const type of ["pointerdown", "wheel", "keydown", "resize"]) {
+      window.addEventListener(type, finishPending, { capture: true, passive: true });
+    }
+    function restore(position) {
+      for (const viewer of document.querySelectorAll(viewerSelector)) {
+        if (documents.get(viewer.querySelector(pageSelector)) !== position.documentId) continue;
+        const page = viewer.querySelector('.page[data-page-number="' + Number(position.page) + '"]');
+        if (!page) return false;
+        const rect = page.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+        const viewport = viewer.getBoundingClientRect();
+        viewer.scrollLeft += rect.left - viewport.left + position.x * rect.width;
+        viewer.scrollTop += rect.top - viewport.top + position.y * rect.height;
+        return true;
+      }
+      return false;
+    }
+    window.addEventListener("popstate", (event) => {
+      pending = void 0;
+      const previous = activePosition;
+      activePosition = event.state?.[stateKey];
+      if (activePosition?.url !== window.location.href) return;
+      if (enabled() && restore(activePosition)) return;
+      if (previous?.trail === activePosition.trail && previous.index > activePosition.index) history.back();
+    });
+  }
+
   // src/main.js
   init_preferences();
   if (!window.__overleafLatexSuite1) {
@@ -39596,6 +39691,7 @@ ${output}
     } catch (reason) {
       startupError = "\u8BBE\u7F6E\u8BFB\u53D6\u5931\u8D25\uFF1A" + reason.message;
     }
+    installPdfHistory(() => preferences.enabled && preferences.pdfLinkHistoryEnabled);
     const views = /* @__PURE__ */ new Set();
     let ui2, api2, loading, cm, bootstrap, vim, lastView;
     let status = "\u7B49\u5F85 Overleaf \u6E90\u7801\u7F16\u8F91\u5668\u3002";
